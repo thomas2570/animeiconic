@@ -31,7 +31,7 @@ export default function DisclaimerPage() {
       <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-8 md:p-12 flex flex-col gap-8 text-gray-300 leading-relaxed text-[15px]">
 
         <p>
-          If you require any more information or have any questions about our site's disclaimer,
+          If you require any more information or have any questions about our site&apos;s disclaimer,
           please feel free to contact us via our{" "}
           <Link href="/contact" className="text-red-400 hover:underline">
             Contact Us
