@@ -1,10 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #050505;
+  --background: #111319;
+  --background-alt: #1d1e20;
+  --background-card: #221f1f;
   --foreground: #ffffff;
-  --primary: #ff0000;
-  --secondary: #1a1a1a;
+  --primary: #00cc4c;
+  --primary-dark: #00a63e;
+  --gold: #ffd175;
+  --gold-dark: #e3b561;
+  --muted: #777777;
   --glass: rgba(255, 255, 255, 0.03);
   --glass-border: rgba(255, 255, 255, 0.1);
 }
@@ -13,7 +18,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
-  --color-secondary: var(--secondary);
+  --color-secondary: var(--background-alt);
 }
 
 body {
@@ -57,16 +62,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #050505;
+  background: #111319;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #222;
+  background: #333;
   border-radius: 10px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #ff0000;
+  background: #00cc4c;
 }
 
 /* Badges */
@@ -77,4 +82,28 @@ body {
 .badge-4k { @apply bg-yellow-500 text-black; }
 .badge-sub { @apply bg-blue-600 text-white; }
 .badge-dub { @apply bg-green-600 text-white; }
-.badge-donghua { @apply bg-red-600 text-white; }
+.badge-donghua { @apply bg-[#00cc4c] text-black; }
+
+/* DonghuaFun-style section title */
+.df-title {
+  @apply text-lg md:text-xl font-black uppercase tracking-tight flex items-center gap-2;
+}
+.df-title::before {
+  content: "";
+  @apply inline-block w-1 h-5 rounded-full bg-[#00cc4c];
+}
+.df-title-gold {
+  @apply text-[#ffd175];
+}
+
+/* DonghuaFun-style card */
+.df-card {
+  @apply relative overflow-hidden rounded-lg bg-[#221f1f] border border-white/5 transition-all duration-300;
+}
+.df-card:hover {
+  @apply border-[#00cc4c]/60 shadow-lg shadow-[#00cc4c]/10 -translate-y-1;
+}
+
+/* Hide scrollbars for sliders */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

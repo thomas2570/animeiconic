@@ -8,6 +8,17 @@
 
 const mongoose = require('mongoose');
 
+// Embedded subdocument for a single video source (server) on an episode.
+// `_id: false` keeps each entry content-addressed so $addToSet can dedupe.
+const sourceSchema = new mongoose.Schema(
+  {
+    label  : { type: String, default: '' },
+    type   : { type: String, enum: ['dailymotion', 'iframe', 'video'], default: 'dailymotion' },
+    videoId: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
 const episodeSchema = new mongoose.Schema(
   {
     /** Parent anime reference */
@@ -62,6 +73,27 @@ const episodeSchema = new mongoose.Schema(
       type   : String,
       enum   : ['manual', 'dailymotion', 'scraper'],
       default: 'dailymotion',
+    },
+
+    /**
+     * Multiple video sources ("servers") for this episode — the same pattern
+     * used by sites like luciferdonghua (Dailymotion + Rumble tabs per episode).
+     *
+     * Each entry:
+     *   { label: 'Dailymotion', type: 'dailymotion', videoId: 'x8abc' }
+     *   { label: 'Rumble',      type: 'iframe',      videoId: 'https://rumble.com/embed/...' }
+     *   { label: 'Direct',      type: 'video',       videoId: 'https://cdn.example.com/ep.mp4' }
+     *
+     * The first entry is the default player; legacy `videoId` remains as the
+     * primary source for backward compatibility.
+     *
+     * `_id: false` on the subschema is important: without it every embedded doc
+     * gets a unique `_id`, which defeats $addToSet deduplication in the sync
+     * (each sync run would append another copy of the same source).
+     */
+    sources: {
+      type   : [sourceSchema],
+      default: [],
     },
 
     /** Video duration formatted as MM:SS (optional; populate manually if needed) */

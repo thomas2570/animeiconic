@@ -39,6 +39,44 @@ const dmAxios = axios.create({
   timeout: 15000,
 });
 
+/**
+ * dmGetWithFallback
+ * ─────────────────
+ * GET a Dailymotion endpoint, trying the OAuth token first, then retrying
+ * WITHOUT a token when the token is missing/invalid (401/403).
+ *
+ * Reading a PUBLIC channel (videos, playlists) does not require a token, so
+ * this keeps the sync working even if the app's OAuth credentials are not
+ * fully configured or the token scope is rejected.
+ *
+ * @param {string} url     Endpoint path, e.g. `/user/${channel}/videos`
+ * @param {object} params  Query params (fields, limit, page, sort...)
+ * @returns {Promise<{ data: object }>} Axios response
+ */
+const dmGetWithFallback = async (url, params) => {
+  try {
+    const token = await getAccessToken();
+    return await dmAxios.get(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      params,
+    });
+  } catch (error) {
+    const status = error.response?.status;
+    // 401/403 = token rejected; no response = token acquisition failed
+    // (missing DM_CLIENT_ID/SECRET). Both are fine for public reads.
+    const canRetryPublic = status === 401 || status === 403 || !error.response;
+
+    if (canRetryPublic) {
+      console.warn(
+        `[DailymotionService] OAuth unavailable${status ? ` (${status})` : ''} — retrying public request: ${url}`
+      );
+      return dmAxios.get(url, { params });
+    }
+
+    throw error;
+  }
+};
+
 // ── OAuth 2.0 Token Management ───────────────────────────────────────────────
 
 /**
@@ -90,36 +128,49 @@ const getAccessToken = async () => {
 // ── Video Fetching ───────────────────────────────────────────────────────────
 
 /**
+ * getChannels
+ * ────────────
+ * Returns the list of Dailymotion channels to sync, from DM_CHANNEL.
+ * Supports comma-separated values so you can sync your own channel AND
+ * import other public channels (e.g. luciferdonghua's) in one run:
+ *   DM_CHANNEL=3d_donghua,luciferdonghua00
+ *
+ * @returns {string[]}
+ */
+const getChannels = () =>
+  (process.env.DM_CHANNEL || '3d_donghua')
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+/**
  * fetchChannelVideos
  * ──────────────────
- * Fetches ALL videos from the configured Dailymotion channel with automatic
- * pagination (follows `has_more` + `page` cursor until exhausted).
+ * Fetches ALL videos from a Dailymotion channel with automatic pagination
+ * (follows `has_more` + `page` cursor until exhausted).
  *
  * @param {object} options
  * @param {number} [options.maxPages=10]   - Safety ceiling on pagination
  * @param {number} [options.limit=100]     - Results per page (max 100)
+ * @param {string} [options.channel]       - Channel to fetch (default: first in DM_CHANNEL)
  * @returns {Promise<Array>}               - Flat array of video objects
  */
-const fetchChannelVideos = async ({ maxPages = 10, limit = 100 } = {}) => {
-  const channel = process.env.DM_CHANNEL || '3d_donghua';
-  const token   = await getAccessToken();
+const fetchChannelVideos = async ({ maxPages = 10, limit = 100, channel } = {}) => {
+  const channelName = channel || getChannels()[0] || '3d_donghua';
 
   let allVideos = [];
   let page      = 1;
   let hasMore   = true;
 
-  console.log(`[DailymotionService] Fetching videos for channel: ${channel}`);
+  console.log(`[DailymotionService] Fetching videos for channel: ${channelName}`);
 
   while (hasMore && page <= maxPages) {
     try {
-      const { data } = await dmAxios.get(`/user/${channel}/videos`, {
-        headers: { Authorization: `Bearer ${token}` },
-        params: {
-          fields : VIDEO_FIELDS,
-          limit,
-          page,
-          sort  : 'recent',
-        },
+      const { data } = await dmGetWithFallback(`/user/${channelName}/videos`, {
+        fields : VIDEO_FIELDS,
+        limit,
+        page,
+        sort  : 'recent',
       });
 
       const videos = data.list || [];
@@ -152,14 +203,14 @@ const fetchChannelVideos = async ({ maxPages = 10, limit = 100 } = {}) => {
  *
  * @returns {Promise<Array<{ id: string, name: string }>>}
  */
-const fetchPlaylists = async () => {
-  const channel = process.env.DM_CHANNEL || '3d_donghua';
-  const token   = await getAccessToken();
+const fetchPlaylists = async (channel) => {
+  const channelName = channel || getChannels()[0] || '3d_donghua';
 
   try {
-    const { data } = await dmAxios.get('/playlists', {
-      headers: { Authorization: `Bearer ${token}` },
-      params : { owner: channel, fields: 'id,name', limit: 100 },
+    const { data } = await dmGetWithFallback('/playlists', {
+      owner : channelName,
+      fields: 'id,name',
+      limit : 100,
     });
     return data.list || [];
   } catch (error) {
@@ -177,15 +228,15 @@ const fetchPlaylists = async () => {
  * @returns {Promise<Array>}
  */
 const fetchPlaylistVideos = async (playlistId) => {
-  const token = await getAccessToken();
   let allVideos = [];
   let page      = 1;
   let hasMore   = true;
 
   while (hasMore && page <= 10) {
-    const { data } = await dmAxios.get(`/playlist/${playlistId}/videos`, {
-      headers: { Authorization: `Bearer ${token}` },
-      params : { fields: VIDEO_FIELDS, limit: 100, page },
+    const { data } = await dmGetWithFallback(`/playlist/${playlistId}/videos`, {
+      fields: VIDEO_FIELDS,
+      limit : 100,
+      page,
     });
 
     allVideos = allVideos.concat(data.list || []);
@@ -218,33 +269,41 @@ const syncVideos = async () => {
   console.log('─'.repeat(60));
 
   try {
-    // ── Phase 1: Playlist-based sync (reads existing playlists) ──────────────
-    const playlists = await fetchPlaylists();
-    const syncedVideoIds = new Set();
+    const channels = getChannels();
 
-    if (playlists.length > 0) {
-      console.log('[DailymotionService] Found ' + playlists.length + ' playlist(s). Running playlist sync.');
-      for (const playlist of playlists) {
-        await syncPlaylist(playlist, stats, syncedVideoIds);
+    for (const channel of channels) {
+      console.log('\n' + '═'.repeat(40));
+      console.log(`[DailymotionService] Processing channel: ${channel}`);
+      console.log('═'.repeat(40));
+
+      // ── Phase 1: Playlist-based sync (reads existing playlists) ────────────
+      const playlists = await fetchPlaylists(channel);
+      const syncedVideoIds = new Set();
+
+      if (playlists.length > 0) {
+        console.log('[DailymotionService] Found ' + playlists.length + ' playlist(s). Running playlist sync.');
+        for (const playlist of playlists) {
+          await syncPlaylist(playlist, stats, syncedVideoIds);
+        }
       }
-    }
 
-    // ── Phase 2: Process ALL channel videos ──────────────────────────────────
-    // Non-playlist videos get title-based sync + auto playlist assignment
-    console.log('[DailymotionService] Scanning all channel videos...');
-    const allChannelVideos = await fetchChannelVideos();
+      // ── Phase 2: Process ALL channel videos ────────────────────────────────
+      // Non-playlist videos get title-based sync + auto playlist assignment
+      console.log(`[DailymotionService] Scanning all videos on channel: ${channel}`);
+      const allChannelVideos = await fetchChannelVideos({ channel });
 
-    for (const video of allChannelVideos) {
-      if (!syncedVideoIds.has(video.id)) {
-        // Sync to DB by title
-        await syncSingleVideoByTitle(video, stats);
+      for (const video of allChannelVideos) {
+        if (!syncedVideoIds.has(video.id)) {
+          // Sync to DB by title
+          await syncSingleVideoByTitle(video, stats);
 
-        // Auto-assign to Dailymotion playlist (creates playlist if needed)
-        if (process.env.DM_USERNAME && process.env.DM_PASSWORD) {
-          const result = await autoAssignVideoToPlaylist(video);
-          if (result.status === 'added') {
-            stats.playlistsAssigned++;
-            console.log('[PlaylistAutoAssign] "' + video.title + '" -> playlist "' + result.playlistName + '"');
+          // Auto-assign to Dailymotion playlist (creates playlist if needed)
+          if (process.env.DM_USERNAME && process.env.DM_PASSWORD) {
+            const result = await autoAssignVideoToPlaylist(video);
+            if (result.status === 'added') {
+              stats.playlistsAssigned++;
+              console.log('[PlaylistAutoAssign] "' + video.title + '" -> playlist "' + result.playlistName + '"');
+            }
           }
         }
       }
@@ -447,10 +506,14 @@ const upsertEpisode = async ({ anime, video, epNumber, stats }) => {
     const existing = await Episode.findOne({ videoId: video.id });
 
     if (existing) {
-      // Update title/thumbnail in case they changed on Dailymotion
+      // Update title/thumbnail in case they changed on Dailymotion;
+      // also (re)add the Dailymotion entry to the sources list.
       await Episode.updateOne(
         { videoId: video.id },
-        { $set: { title: video.title, thumbnail } }
+        {
+          $set      : { title: video.title, thumbnail },
+          $addToSet : { sources: { label: 'Dailymotion', type: 'dailymotion', videoId: video.id } },
+        }
       );
       stats.skipped++;
       return;
@@ -464,6 +527,7 @@ const upsertEpisode = async ({ anime, video, epNumber, stats }) => {
       videoId      : video.id,
       thumbnail,
       source       : 'dailymotion',
+      sources      : [{ label: 'Dailymotion', type: 'dailymotion', videoId: video.id }],
     });
 
     console.log('[DailymotionService] Added: "' + anime.title + '" EP' + epNumber + ' — ' + video.title);
@@ -474,7 +538,10 @@ const upsertEpisode = async ({ anime, video, epNumber, stats }) => {
       // Duplicate episode number in same anime — just update title/thumb
       await Episode.updateOne(
         { animeId: anime._id, episodeNumber: epNumber },
-        { $set: { title: video.title, thumbnail: video.thumbnail_720_url || video.thumbnail_url || '' } }
+        {
+          $set      : { title: video.title, thumbnail: video.thumbnail_720_url || video.thumbnail_url || '' },
+          $addToSet : { sources: { label: 'Dailymotion', type: 'dailymotion', videoId: video.id } },
+        }
       );
       stats.skipped++;
       return;

@@ -40,19 +40,19 @@ const automationService = {
         });
 
         if (!exists) {
-          let finalVideoUrl = ep.videoUrl;
+          let finalVideoId = ep.videoUrl;
           
           // For scraper sources, extract the actual iframe if needed
           if (ep.source === 'scraper' && !ep.videoUrl.includes('iframe')) {
-            finalVideoUrl = await scraperUtil.extractVideoUrl(ep.videoUrl);
+            finalVideoId = await scraperUtil.extractVideoUrl(ep.videoUrl);
           }
 
           await Episode.create({
             animeId: anime._id,
             episodeNumber: ep.episodeNumber,
             title: ep.title,
-            videoUrl: finalVideoUrl,
-            thumbnailUrl: ep.thumbnailUrl,
+            videoId: finalVideoId,
+            thumbnail: ep.thumbnailUrl,
             source: ep.source
           });
           

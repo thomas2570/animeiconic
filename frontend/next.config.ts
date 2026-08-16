@@ -53,6 +53,42 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'geo.dailymotion.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'donghuafun.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img2.doubanio.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img3.doubanio.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img1.doubanio.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img9.doubanio.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'puui.qpic.cn',
+      },
+      {
+        protocol: 'https',
+        hostname: 'vfiles.gtimg.cn',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.myanimelist.net',
+      },
+      {
+        protocol: 'https',
+        hostname: 'pics.dmm.co.jp',
+      },
     ],
   },
   turbopack: {

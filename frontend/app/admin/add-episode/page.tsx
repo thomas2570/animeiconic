@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save, Loader2, PlayCircle, Globe, Type, Upload, X } from "lucide-react";
+import { ArrowLeft, Save, Loader2, PlayCircle, Globe, Type, Upload, X, Layers } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ export default function AddEpisode() {
     thumbnail: "",
     duration: ""
   });
+  // Extra video servers, one per line: Label|type|videoId
+  const [extraSources, setExtraSources] = useState("");
   const [uploading, setUploading] = useState(false);
 
   const router = useRouter();
@@ -60,9 +62,21 @@ export default function AddEpisode() {
     e.preventDefault();
     setLoading(true);
     try {
+      // Parse extra sources: each line "Label|type|videoId"
+      const sources = extraSources
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [label, type, videoId] = line.split("|").map((s) => s.trim());
+          return { label: label || "Server", type: type || "iframe", videoId: videoId || "" };
+        })
+        .filter((s) => s.videoId);
+
       await api.post('/episodes/add', {
         ...formData,
-        episodeNumber: parseInt(formData.episodeNumber)
+        episodeNumber: parseInt(formData.episodeNumber),
+        sources: sources.length > 0 ? sources : undefined
       });
       router.push('/admin');
     } catch (error: any) {
@@ -145,6 +159,21 @@ export default function AddEpisode() {
               className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:ring-2 focus:ring-red-600 outline-none resize-none"
             />
             <p className="text-[10px] text-gray-500">Supports Dailymotion Video IDs, direct MP4 URLs, and Iframe snippets.</p>
+          </div>
+
+          {/* Extra Video Sources */}
+          <div className="flex flex-col gap-2 col-span-2">
+            <label className="text-sm font-bold text-gray-400 flex items-center gap-2">
+              <Layers size={16} className="text-red-500" /> Extra Video Sources (Optional)
+            </label>
+            <textarea
+              rows={3}
+              placeholder={`One per line — Label|type|videoId\nRumble|iframe|https://rumble.com/embed/xyz\nServer 2|dailymotion|x9abc12\nDirect MP4|video|https://cdn.example.com/ep.mp4`}
+              value={extraSources}
+              onChange={(e) => setExtraSources(e.target.value)}
+              className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:ring-2 focus:ring-red-600 outline-none resize-none font-mono text-xs"
+            />
+            <p className="text-[10px] text-gray-500">Shows as server tabs on the watch page (like Dailymotion + Rumble). Types: dailymotion | iframe | video</p>
           </div>
 
           <div className="flex flex-col gap-2">

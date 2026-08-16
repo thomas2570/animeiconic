@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import {
   ArrowLeft, Save, Loader2, Upload, X, PlayCircle,
-  Globe, Type, AlignLeft, Clock, Eye, Film, CheckCircle2,
+  Globe, Type, AlignLeft, Clock, Eye, Film, CheckCircle2, Layers,
 } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
@@ -29,6 +29,8 @@ export default function EditEpisode() {
   });
   const [animeName, setAnimeName] = useState("");
   const [animeSlug, setAnimeSlug] = useState("");
+  // Extra video servers (beyond the primary videoId), one per line: Label|type|videoId
+  const [extraSources, setExtraSources] = useState("");
 
   // ── Load episode data ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -44,6 +46,13 @@ export default function EditEpisode() {
           description: data.description || "",
           duration: data.duration || "",
         });
+        // Prefill extra servers (everything except the primary source)
+        const extras = Array.isArray(data.sources) ? data.sources.slice(1) : [];
+        setExtraSources(
+          extras
+            .map((s: any) => [s.label || "Server", s.type || "iframe", s.videoId || ""].join("|"))
+            .join("\n")
+        );
         const { data: animeData } = await api.get(`/anime/id/${data.animeId}`);
         setAnimeName(animeData.title);
         setAnimeSlug(animeData.slug);
@@ -95,6 +104,17 @@ export default function EditEpisode() {
     e.preventDefault();
     setLoading(true);
     try {
+      // Parse extra servers: each line "Label|type|videoId"
+      const sources = extraSources
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [label, type, videoId] = line.split("|").map((s) => s.trim());
+          return { label: label || "Server", type: type || "iframe", videoId: videoId || "" };
+        })
+        .filter((s) => s.videoId);
+
       await api.put(`/episodes/${id}`, {
         episodeNumber: parseInt(formData.episodeNumber),
         title: formData.title,
@@ -102,6 +122,7 @@ export default function EditEpisode() {
         thumbnail: formData.thumbnail,
         description: formData.description,
         duration: formData.duration,
+        sources: sources.length > 0 ? sources : undefined,
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -427,6 +448,23 @@ export default function EditEpisode() {
                 <span className="font-mono text-gray-500">
                   dailymotion.com/video/<strong className="text-gray-300">x9abc12</strong>
                 </span>
+              </p>
+            </div>
+
+            {/* Extra Video Sources */}
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                <Layers size={13} className="text-red-500" /> Extra Video Sources (Optional)
+              </label>
+              <textarea
+                rows={3}
+                placeholder={`One per line — Label|type|videoId\nRumble|iframe|https://rumble.com/embed/xyz\nServer 2|dailymotion|x9abc12\nDirect MP4|video|https://cdn.example.com/ep.mp4`}
+                value={extraSources}
+                onChange={(e) => setExtraSources(e.target.value)}
+                className="bg-white/5 border border-white/10 rounded-xl p-3 text-white focus:ring-2 focus:ring-red-600 outline-none text-xs font-mono resize-none leading-relaxed"
+              />
+              <p className="text-[11px] text-gray-600">
+                Shows as server tabs on the watch page (like Dailymotion + Rumble). Types: dailymotion | iframe | video
               </p>
             </div>
 

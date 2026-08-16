@@ -1,39 +1,103 @@
 const express = require('express');
 const router = express.Router();
 const Episode = require('../models/Episode');
+const Anime = require('../models/Anime');
 const { protect, admin } = require('../middleware/auth');
 
+/**
+ * buildSources
+ * ─────────────
+ * Builds the episode `sources` array (multi-server support, like the
+ * Dailymotion + Rumble tabs on luciferdonghua).
+ *
+ * The primary source is ALWAYS derived from the legacy `videoId` field, then
+ * any extra sources passed in the request body are appended.
+ *
+ * @param {string}  videoId        Primary video (Dailymotion ID, iframe, or URL)
+ * @param {Array}   extraSources   Optional extra sources [{ label, type, videoId }]
+ * @returns {Array}                Normalised sources array
+ */
+const buildSources = (videoId, extraSources) => {
+  const primary = [];
+
+  if (videoId) {
+    const v = String(videoId).trim();
+    if (v) {
+      const type = v.startsWith('<') || v.includes('iframe')
+        ? 'iframe'
+        : /^https?:\/\//i.test(v) ? 'video' : 'dailymotion';
+      primary.push({
+        label  : type === 'dailymotion' ? 'Dailymotion' : type === 'iframe' ? 'Embed' : 'Direct',
+        type,
+        videoId: v,
+      });
+    }
+  }
+
+  if (!Array.isArray(extraSources)) return primary;
+
+  const extras = extraSources
+    .filter((s) => s && typeof s === 'object' && s.videoId)
+    .map((s) => ({
+      label  : String(s.label || '').trim() || 'Server',
+      type   : ['dailymotion', 'iframe', 'video'].includes(s.type) ? s.type : 'iframe',
+      videoId: String(s.videoId).trim(),
+    }))
+    .filter((s) => s.videoId);
+
+  return [...primary, ...extras];
+};
+
 // @route   GET /api/episodes/latest
-// @desc    Get the latest uploaded episodes with anime details
+// @desc    Get the latest updated anime (one card per anime, newest episode
+//          first) — mirrors donghuafun's "Last Update" home section.
 router.get('/latest', async (req, res) => {
   try {
-    const episodes = await Episode.find()
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .populate('animeId', 'title slug poster banner description status releaseYear')
-      .lean();
-    
-    // Format the response to match the frontend HeroSlide interface
-    const formattedEpisodes = episodes.map(ep => ({
-      episode: {
-        _id: ep._id,
-        title: ep.title,
-        episodeNumber: ep.episodeNumber,
-        videoId: ep.videoId,
-        thumbnail: ep.thumbnail,
-        createdAt: ep.createdAt,
-        source: ep.source
+    const limit = Math.min(parseInt(req.query.limit, 10) || 5, 50);
+
+    // One episode per anime: pick the episode with the highest episode number
+    // for each anime, then order anime by when that episode was last touched
+    // (updatedAt — the import re-touches episodes when it attaches new servers,
+    // so updatedAt is the closest signal we have to "recently updated").
+    const episodes = await Episode.aggregate([
+      {
+        $sort: { animeId: 1, episodeNumber: -1, createdAt: -1 },
       },
-      anime: ep.animeId ? {
-        _id: ep.animeId._id,
-        title: ep.animeId.title,
-        slug: ep.animeId.slug,
-        poster: ep.animeId.poster,
-        banner: ep.animeId.banner, // include banner
-        description: ep.animeId.description,
-        status: ep.animeId.status,
-        releaseYear: ep.animeId.releaseYear
-      } : null
+      {
+        $group: {
+          _id        : '$animeId',
+          _episode   : { $first: '$_id' },
+          episodeNumber: { $first: '$episodeNumber' },
+          title      : { $first: '$title' },
+          thumbnail  : { $first: '$thumbnail' },
+          videoId    : { $first: '$videoId' },
+          source     : { $first: '$source' },
+          updatedAt  : { $first: '$updatedAt' },
+          createdAt  : { $first: '$createdAt' },
+        },
+      },
+      { $sort: { createdAt: -1 } },
+      { $limit: limit },
+    ]);
+
+    const animeIds = episodes.map((e) => e._id);
+    const animes = await Anime.find({ _id: { $in: animeIds } })
+      .select('title slug poster banner description status releaseYear rating')
+      .lean();
+    const animeById = new Map(animes.map((a) => [a._id.toString(), a]));
+
+    const formattedEpisodes = episodes.map((ep) => ({
+      episode: {
+        _id           : ep._episode,
+        title         : ep.title,
+        episodeNumber : ep.episodeNumber,
+        videoId       : ep.videoId,
+        thumbnail     : ep.thumbnail,
+        updatedAt     : ep.updatedAt,
+        createdAt     : ep.createdAt,
+        source        : ep.source,
+      },
+      anime: animeById.get(ep._id.toString()) || null,
     }));
 
     res.json(formattedEpisodes);
@@ -68,9 +132,12 @@ router.get('/single/:id', async (req, res) => {
 // @route   POST /api/episodes/add
 // @desc    Add a new episode
 router.post('/add', protect, admin, async (req, res) => {
-  const { animeId, episodeNumber, title, videoId, thumbnail, duration } = req.body;
+  const { animeId, episodeNumber, title, videoId, thumbnail, duration, description, sources } = req.body;
   try {
-    const episode = new Episode({ animeId, episodeNumber, title, videoId, thumbnail, duration });
+    const episode = new Episode({
+      animeId, episodeNumber, title, videoId, thumbnail, duration, description,
+      sources: buildSources(videoId, sources),
+    });
     const savedEpisode = await episode.save();
     res.status(201).json(savedEpisode);
   } catch (error) {
@@ -82,7 +149,17 @@ router.post('/add', protect, admin, async (req, res) => {
 // @desc    Update an episode
 router.put('/:id', protect, admin, async (req, res) => {
   try {
-    const updatedEpisode = await Episode.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const existing = await Episode.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Episode not found' });
+
+    const { sources, ...fields } = req.body;
+    const videoId = fields.videoId ?? existing.videoId;
+
+    const updatedEpisode = await Episode.findByIdAndUpdate(
+      req.params.id,
+      { ...fields, videoId, sources: buildSources(videoId, sources) },
+      { new: true }
+    );
     res.json(updatedEpisode);
   } catch (error) {
     res.status(400).json({ message: error.message });

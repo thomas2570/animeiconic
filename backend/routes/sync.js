@@ -145,6 +145,113 @@ router.post('/assign-playlists', async (req, res) => {
   }
 });
 
+// ── POST /api/sync/rumble ──────────────────────────────────────────────────────
+/**
+ * Manually trigger the Rumble channel sync (attaches Rumble sources to
+ * matching episodes). Requires RUMBLE_CHANNEL in .env.
+ */
+router.post('/rumble', async (req, res) => {
+  try {
+    const { syncRumbleSources } = require('../services/rumbleService');
+    const stats = await syncRumbleSources();
+    return res.json({
+      success: true,
+      message: `Rumble sync completed. Matched ${stats.matched} episode(s).`,
+      stats,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── POST /api/sync/donghuastream ───────────────────────────────────────────────
+/**
+ * Manually trigger the donghuastream.org catalog import.
+ *
+ * Query params (all optional):
+ *   maxSitemaps  – number of post-sitemapN.xml files to scan (default 40)
+ *   maxEpisodes  – stop after importing this many episodes (default: all)
+ *
+ * The sync only runs when DONGHUASTREAM_ENABLED=true in .env.
+ */
+router.post('/donghuastream', async (req, res) => {
+  try {
+    if (process.env.DONGHUASTREAM_ENABLED !== 'true') {
+      return res.status(400).json({
+        success: false,
+        message: 'DONGHUASTREAM_ENABLED must be set to "true" in .env to run this sync.',
+      });
+    }
+
+    const { syncDonghuaStream } = require('../services/donghuastreamService');
+
+    const maxSitemaps = parseInt(req.query.maxSitemaps, 10) || undefined;
+    const maxEpisodes = parseInt(req.query.maxEpisodes, 10) || undefined;
+
+    const stats = await syncDonghuaStream({
+      maxSitemaps,
+      maxEpisodes,
+    });
+
+    return res.json({
+      success: true,
+      message: `DonghuaStream import completed. Added ${stats.added}, matched ${stats.matched}.`,
+      stats,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── POST /api/sync/donghuafun ─────────────────────────────────────────────────
+/**
+ * Manually trigger the donghuafun.com catalog import.
+ *
+ * Query params (all optional):
+ *   maxAnime  – stop after importing this many anime (default: all)
+ *   reset     – wipe existing Anime/Episode/Comment data first ("true")
+ *
+ * The sync only runs when DONGHUAFUN_ENABLED=true in .env.
+ */
+router.post('/donghuafun', async (req, res) => {
+  try {
+    if (process.env.DONGHUAFUN_ENABLED !== 'true') {
+      return res.status(400).json({
+        success: false,
+        message: 'DONGHUAFUN_ENABLED must be set to "true" in .env to run this sync.',
+      });
+    }
+
+    const { syncDonghuaFun } = require('../services/donghuafunService');
+
+    const maxAnime = parseInt(req.query.maxAnime, 10) || undefined;
+
+    // Optional full reset: wipe all anime/episodes/comments so the DB contains
+    // ONLY donghuafun data (matches "don't use luciferdonghua anymore").
+    if (req.query.reset === 'true') {
+      const Anime = require('../models/Anime');
+      const Episode = require('../models/Episode');
+      const Comment = require('../models/Comment');
+      await Promise.all([
+        Anime.deleteMany({}),
+        Episode.deleteMany({}),
+        Comment.deleteMany({}),
+      ]);
+      console.log('[DonghuaFunService] 🧹 Wiped existing anime/episode/comment data.');
+    }
+
+    const stats = await syncDonghuaFun({ maxAnime });
+
+    return res.json({
+      success: true,
+      message: `DonghuaFun import completed. Anime: ${stats.anime}, episodes added: ${stats.added}.`,
+      stats,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // ── POST /api/sync/parse-title ────────────────────────────────────────────────
 /**
  * Test the hybrid AI+Regex title parser.

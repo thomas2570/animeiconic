@@ -106,7 +106,9 @@ const getPlaylistMap = async () => {
   }
 
   const token   = await getUserToken();
-  const channel = process.env.DM_CHANNEL || '3d_donghua';
+  // Playlist management always targets the user's OWN channel — the first
+  // entry when DM_CHANNEL contains a comma-separated list of channels.
+  const channel = (process.env.DM_CHANNEL || '3d_donghua').split(',')[0].trim() || '3d_donghua';
 
   try {
     const { data } = await axios.get(DM_API_BASE + '/user/' + channel + '/playlists', {

@@ -4,7 +4,10 @@ const Anime = require('../models/Anime');
 const { protect, admin } = require('../middleware/auth');
 
 // @route   GET /api/anime
-// @desc    Get all anime (with search/pagination)
+// @desc    Get all anime (with search/pagination). Anime with ZERO episodes are
+//          excluded — they have nothing to watch, so showing them in rankings
+//          or browse grids only produces empty cards (many also carry a
+//          neutral placeholder poster because donghuafun's own image is dead).
 router.get('/', async (req, res) => {
   const { search, genre, status, page = 1, limit = 20 } = req.query;
   const query = {};
@@ -13,13 +16,44 @@ router.get('/', async (req, res) => {
   if (genre) query.genres = genre;
   if (status) query.status = status;
 
-  try {
-    const animeList = await Anime.find(query)
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .sort({ createdAt: -1 });
+  const episodeLookup = {
+    $lookup: {
+      from         : 'episodes',
+      localField   : '_id',
+      foreignField : 'animeId',
+      as           : '_eps',
+    },
+  };
+  const hasEpisodes = {
+    $match: { '_eps.0': { $exists: true } },
+  };
+  const addMaxEpisode = {
+    $addFields: {
+      episodeCount: { $max: '$_eps.episodeNumber' },
+      lastEpisodeAt: { $max: '$_eps.createdAt' }
+    }
+  };
+  const dropLookup = { $project: { _eps: 0 } };
 
-    const count = await Anime.countDocuments(query);
+  try {
+    const animeList = await Anime.aggregate([
+      { $match: query },
+      episodeLookup,
+      hasEpisodes,
+      addMaxEpisode,
+      dropLookup,
+      { $sort: { lastEpisodeAt: -1, createdAt: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit * 1 },
+    ]);
+
+    const countResult = await Anime.aggregate([
+      { $match: query },
+      episodeLookup,
+      hasEpisodes,
+      { $count: 'n' },
+    ]);
+    const count = countResult[0]?.n || 0;
 
     res.json({
       animeList,

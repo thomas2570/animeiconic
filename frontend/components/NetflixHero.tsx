@@ -30,7 +30,7 @@ interface HeroSlide {
 
 const SLIDE_INTERVAL = 6000;
 
-export default function NetflixHero() {
+export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroLoading, setHeroLoading] = useState(true);
@@ -50,10 +50,15 @@ export default function NetflixHero() {
   };
 
   useEffect(() => {
-    fetchHero();
-    const refreshInterval = setInterval(fetchHero, 300000);
-    return () => clearInterval(refreshInterval);
-  }, []);
+    if (slides && slides.length > 0) {
+      setHeroSlides(slides);
+      setHeroLoading(false);
+    } else if (!slides) {
+      fetchHero();
+      const refreshInterval = setInterval(fetchHero, 300000);
+      return () => clearInterval(refreshInterval);
+    }
+  }, [slides]);
 
   const goTo = useCallback((idx: number) => {
     if (transitioning) return;

@@ -57,7 +57,7 @@ export function PlatformPage({ platform, color, logo, description }: PlatformPag
                 className="group flex flex-col gap-2 hover:scale-105 transition-transform duration-300">
                 <div className="aspect-[2/3] relative rounded-xl overflow-hidden bg-white/5 border border-white/5">
                   <Image src={anime.poster || "https://images.unsplash.com/photo-1541562232579-512a21360020?q=80&w=400"}
-                    alt={anime.title} fill className="object-cover" />
+                    alt={anime.title} fill className="object-cover" unoptimized sizes="200px" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
                     <div className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-lg w-full text-center flex items-center justify-center gap-1">
                       <Play size={10} className="fill-white" /> Watch

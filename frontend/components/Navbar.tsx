@@ -2,19 +2,23 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
-import { Search, Menu, X, Play } from "lucide-react";
+import { Search, Menu, X, Play, Bookmark, Clock, User, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import api from "@/lib/api";
 
 const NAV_LINKS = [
   { label: "🏠 Home", href: "/" },
-  { label: "💸 Donation Page 💸", href: "/donate", highlight: true },
-  { label: "Anime History", href: "/history" },
+  { label: "Donghua", href: "/donghua" },
+  { label: "Genres", href: "/genres" },
   { label: "AZ List", href: "/az-list" },
-  { label: "Bookmarks", href: "/bookmarks" },
+  { label: "Rankings", href: "/trending" },
+  { label: "Schedule", href: "/schedule" },
+  { label: "💸 Donation 💸", href: "/donate", highlight: true },
 ];
 
 const TOP_LINKS = [
+  { label: "Bookmarks", href: "/bookmarks", icon: <Bookmark size={14} /> },
+  { label: "History", href: "/history", icon: <Clock size={14} /> },
   { label: "About Us", href: "/about" },
   { label: "Contact Us", href: "/contact" },
   { label: "Privacy Policy", href: "/privacy-policy" },
@@ -64,34 +68,34 @@ export default function Navbar() {
   return (
     <nav className={cn(
       "fixed top-0 w-full z-50 transition-all duration-300",
-      isScrolled ? "bg-[#0a0a0a]/95 backdrop-blur-md shadow-xl shadow-black/50" : "bg-[#0a0a0a]"
+      isScrolled ? "bg-[#111319]/95 backdrop-blur-md shadow-xl shadow-black/50" : "bg-[#111319]"
     )}>
       {/* Main Top Bar */}
       <div className="border-b border-white/5 px-4 md:px-8 py-3">
         <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
-            <div className="bg-red-600 p-1.5 rounded-md shadow-lg shadow-red-600/30">
-              <Play className="fill-white text-white" size={18} />
+            <div className="bg-[#00cc4c] p-1.5 rounded-md shadow-lg shadow-[#00cc4c]/30">
+              <Play className="fill-black text-black" size={18} />
             </div>
-            <span className="text-xl font-black tracking-tighter text-white">ANIME <span className="text-red-500">ICONIC</span></span>
+            <span className="text-xl font-black tracking-tighter text-white">DONGHUA <span className="text-[#ffd175]">FUN</span></span>
           </Link>
 
           {/* Search */}
           <div className="relative flex-1 max-w-lg hidden md:block">
-            <Search className={cn("absolute left-3 top-1/2 -translate-y-1/2 transition-colors", searching ? "text-red-500 animate-pulse" : "text-gray-500")} size={16} />
+            <Search className={cn("absolute left-3 top-1/2 -translate-y-1/2 transition-colors", searching ? "text-[#00cc4c] animate-pulse" : "text-gray-500")} size={16} />
             <input
               type="text"
-              placeholder="Search donghua (e.g. Renegade Immortal)..."
+              placeholder="Search donghua (e.g. A Mortal's Journey)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
-              className="bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-red-600/50 w-full text-white placeholder:text-gray-500 transition-all"
+              className="bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-[#00cc4c]/50 w-full text-white placeholder:text-gray-500 transition-all"
             />
 
             {/* Results Dropdown */}
             {isSearchFocused && searchTerm.length >= 2 && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-[#0f0f0f] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-[60] glass-dark">
+              <div className="absolute top-full left-0 right-0 mt-2 bg-[#1d1e20] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-[60] glass-dark">
                 {searching ? (
                   <div className="p-4 text-center text-gray-500 text-xs animate-pulse font-bold uppercase tracking-widest">Searching...</div>
                 ) : results.length > 0 ? (
@@ -110,9 +114,9 @@ export default function Navbar() {
                           <Image src={anime.poster} alt={anime.title} fill className="object-cover group-hover:scale-110 transition-transform" unoptimized />
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-sm font-bold text-white group-hover:text-red-500 transition-colors line-clamp-1">{anime.title}</span>
+                          <span className="text-sm font-bold text-white group-hover:text-[#00cc4c] transition-colors line-clamp-1">{anime.title}</span>
                           <div className="flex items-center gap-2 text-[10px] text-gray-500 font-bold uppercase">
-                            <span className="text-red-500">{anime.status}</span>
+                            <span className="text-[#00cc4c]">{anime.status}</span>
                             <span>•</span>
                             <span>{anime.releaseYear}</span>
                           </div>
@@ -132,27 +136,29 @@ export default function Navbar() {
           </div>
 
           {/* Right: Info Links */}
-          <div className="hidden md:flex items-center gap-1 flex-shrink-0">
+          <div className="hidden lg:flex items-center gap-1 flex-shrink-0">
             {TOP_LINKS.map((link, i) => (
               <span key={link.href} className="flex items-center">
                 <Link
                   href={link.href}
-                  className="text-gray-400 hover:text-white transition-colors text-sm px-3 py-1 whitespace-nowrap font-medium"
+                  className="text-gray-400 hover:text-white transition-colors text-sm px-2 py-1 whitespace-nowrap font-medium flex items-center gap-1"
                 >
-                  {link.label}
+                  {link.icon}{link.label}
                 </Link>
                 {i < TOP_LINKS.length - 1 && (
                   <span className="text-white/20 text-xs">|</span>
                 )}
               </span>
             ))}
-            {user?.role === 'admin' && (
-              <>
-                <span className="text-white/20 text-xs">|</span>
-                <Link href="/admin" className="text-red-500 hover:text-red-400 transition-colors text-sm px-3 py-1 font-bold whitespace-nowrap">
-                  ⚙️ Admin
-                </Link>
-              </>
+            <span className="text-white/20 text-xs">|</span>
+            {user ? (
+              <Link href={user.role === 'admin' ? '/admin' : '/history'} className="flex items-center gap-1.5 text-[#ffd175] hover:text-[#ffde9c] transition-colors text-sm px-2 py-1 font-bold whitespace-nowrap">
+                <User size={14} /> {user.username}
+              </Link>
+            ) : (
+              <Link href="/login" className="flex items-center gap-1.5 text-[#00cc4c] hover:text-[#00a63e] transition-colors text-sm px-2 py-1 font-bold whitespace-nowrap">
+                <User size={14} /> Login
+              </Link>
             )}
           </div>
 
@@ -164,16 +170,16 @@ export default function Navbar() {
       </div>
 
       {/* Navigation Bar */}
-      <div className="hidden md:flex border-b border-white/5 bg-[#0d0d0d] px-4 md:px-8">
-        <div className="max-w-[1600px] mx-auto w-full flex items-center justify-center gap-16">
+      <div className="hidden md:flex border-b border-white/5 bg-[#1d1e20] px-4 md:px-8">
+        <div className="max-w-[1600px] mx-auto w-full flex items-center justify-center gap-8">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
-                "px-4 py-4 text-base font-black transition-all whitespace-nowrap border-b-2 border-transparent hover:border-red-500 hover:text-white uppercase tracking-tighter",
+                "px-4 py-3.5 text-sm font-black transition-all whitespace-nowrap border-b-2 border-transparent hover:border-[#00cc4c] hover:text-white uppercase tracking-tighter",
                 link.highlight
-                  ? "text-yellow-400 hover:text-yellow-300"
+                  ? "text-[#ffd175] hover:text-[#ffde9c]"
                   : "text-gray-400 hover:text-white"
               )}
             >
@@ -185,17 +191,17 @@ export default function Navbar() {
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="md:hidden absolute top-full left-0 w-full bg-[#0a0a0a] border-b border-white/10 flex flex-col text-white shadow-2xl z-50">
+        <div className="md:hidden absolute top-full left-0 w-full bg-[#111319] border-b border-white/10 flex flex-col text-white shadow-2xl z-50">
           {/* Mobile Search */}
           <div className="p-4 border-b border-white/5">
             <div className="relative">
-              <Search className={cn("absolute left-3 top-1/2 -translate-y-1/2 transition-colors", searching ? "text-red-500 animate-pulse" : "text-gray-400")} size={16} />
+              <Search className={cn("absolute left-3 top-1/2 -translate-y-1/2 transition-colors", searching ? "text-[#00cc4c] animate-pulse" : "text-gray-400")} size={16} />
               <input 
                 type="text" 
                 placeholder="Search donghua..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-white/5 border border-white/10 rounded-full py-2 pl-9 pr-4 text-sm w-full focus:outline-none focus:ring-2 focus:ring-red-600" 
+                className="bg-white/5 border border-white/10 rounded-full py-2 pl-9 pr-4 text-sm w-full focus:outline-none focus:ring-2 focus:ring-[#00cc4c]" 
               />
               
               {/* Mobile Results */}
@@ -219,7 +225,7 @@ export default function Navbar() {
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs font-bold text-white line-clamp-1">{anime.title}</span>
-                          <span className="text-[10px] text-red-500 font-bold">{anime.status} • {anime.releaseYear}</span>
+                          <span className="text-[10px] text-[#00cc4c] font-bold">{anime.status} • {anime.releaseYear}</span>
                         </div>
                       </Link>
                     ))
@@ -239,8 +245,8 @@ export default function Navbar() {
                 href={link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={cn(
-                  "px-6 py-4 text-sm font-medium hover:bg-white/5 transition-colors",
-                  link.highlight ? "text-yellow-400 font-bold" : "text-gray-300"
+                  "px-6 py-3.5 text-sm font-medium hover:bg-white/5 transition-colors",
+                  link.highlight ? "text-[#ffd175] font-bold" : "text-gray-300"
                 )}
               >
                 {link.label}
@@ -256,10 +262,15 @@ export default function Navbar() {
                 {link.label}
               </Link>
             ))}
-            {user?.role === 'admin' && (
-              <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}
-                className="text-red-500 hover:text-red-400 text-xs font-bold">
-                ⚙️ Admin Panel
+            {user ? (
+              <Link href={user.role === 'admin' ? '/admin' : '/history'} onClick={() => setIsMobileMenuOpen(false)}
+                className="text-[#ffd175] hover:text-[#ffde9c] text-xs font-bold">
+                👤 {user.username} {user.role === 'admin' && '· Admin'}
+              </Link>
+            ) : (
+              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}
+                className="text-[#00cc4c] hover:text-[#00a63e] text-xs font-bold">
+                Login / Register
               </Link>
             )}
           </div>

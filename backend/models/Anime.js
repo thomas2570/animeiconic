@@ -96,6 +96,21 @@ const animeSchema = new mongoose.Schema(
       type   : String,
       default: null,
     },
+
+    /**
+     * Voice actors / related stars with profile pictures.
+     * Imported from donghuafun.com (hotlinked from MyAnimeList's CDN).
+     *   [{ name: 'Liu, Yuxuan', image: 'https://cdn.myanimelist.net/...' }]
+     */
+    actors: {
+      type   : [
+        {
+          name : { type: String, default: '' },
+          image: { type: String, default: '' },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,          // createdAt, updatedAt
