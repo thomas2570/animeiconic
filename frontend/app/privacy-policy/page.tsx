@@ -1,16 +1,18 @@
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen pt-28 pb-20 px-4 md:px-8 max-w-4xl mx-auto flex flex-col gap-8">
+    <div className="min-h-screen pt-24 sm:pt-28 pb-20 px-3 sm:px-6 md:px-8 max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8">
       {/* Header */}
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl font-black tracking-tighter text-white uppercase border-l-4 border-red-600 pl-4">
+      <div className="flex flex-col gap-2 sm:gap-3">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white uppercase border-l-4 border-red-600 pl-3 sm:pl-4">
           Privacy Policy
         </h1>
-        <p className="text-gray-400 pl-5">Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        <p className="text-gray-400 pl-4 sm:pl-5 text-xs sm:text-sm">
+          Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+        </p>
       </div>
 
       {/* Content */}
-      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-8 md:p-12 flex flex-col gap-8 text-gray-300 leading-relaxed text-[15px]">
+      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-4 sm:p-7 md:p-10 flex flex-col gap-6 sm:gap-8 text-gray-300 leading-relaxed text-sm sm:text-[15px] break-words">
 
         <p>
           At <strong className="text-white">Anime Iconic</strong>, accessible from our website, one of our main priorities is the privacy of our visitors. This Privacy Policy document contains types of information that is collected and recorded by <strong className="text-white">Anime Iconic</strong> and how we use it.
@@ -34,7 +36,7 @@ export default function PrivacyPolicyPage() {
 
         <Section title="How We Use Your Information">
           <p>We use the information we collect in various ways, including to:</p>
-          <ul className="list-disc pl-6 space-y-2 mt-2">
+          <ul className="list-disc pl-4 sm:pl-6 space-y-1.5 sm:space-y-2 mt-2">
             <li>Provide, operate, and maintain our website</li>
             <li>Improve, personalize, and expand our website</li>
             <li>Understand and analyze how you use our website</li>
@@ -55,7 +57,7 @@ export default function PrivacyPolicyPage() {
 
         <Section title="Google DoubleClick DART Cookie">
           <p>Google is one of a third-party vendor on our site. It also uses cookies, known as DART cookies, to serve ads to our site visitors based upon their visit to our website and other sites on the internet. However, visitors may choose to decline the use of DART cookies by visiting the Google ad and content network Privacy Policy at the following URL –{" "}
-            <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline">
+            <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline break-all inline-block sm:inline">
               https://policies.google.com/technologies/ads
             </a>
           </p>
@@ -63,10 +65,10 @@ export default function PrivacyPolicyPage() {
 
         <Section title="Our Advertising Partners">
           <p>Some of advertisers on our site may use cookies and web beacons. Our advertising partners are listed below. Each of our advertising partners has their own Privacy Policy for their policies on user data.</p>
-          <ul className="list-disc pl-6 mt-2 space-y-1">
+          <ul className="list-disc pl-4 sm:pl-6 mt-2 space-y-1">
             <li>
               Google –{" "}
-              <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline">
+              <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-red-400 hover:underline break-all inline-block sm:inline">
                 https://policies.google.com/technologies/ads
               </a>
             </li>
@@ -86,8 +88,9 @@ export default function PrivacyPolicyPage() {
 
         <Section title="CCPA Privacy Rights (Do Not Sell My Personal Information)">
           <p>Under the CCPA, among other rights, California consumers have the right to:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-2">
+          <ul className="list-disc pl-4 sm:pl-6 mt-2 space-y-2">
             <li>Request that a business that collects a consumer's personal data disclose the categories and specific pieces of personal data that a business has collected about consumers.</li>
+            <li>Request that a business delete any personal data about the consumer that a business has collected.</li>
             <li>Request that a business delete any personal data about the consumer that a business has collected.</li>
             <li>Request that a business that sells a consumer's personal data, not sell the consumer's personal data.</li>
           </ul>
@@ -96,7 +99,7 @@ export default function PrivacyPolicyPage() {
 
         <Section title="GDPR Data Protection Rights">
           <p>We would like to make sure you are fully aware of all of your data protection rights. Every user is entitled to the following:</p>
-          <ul className="list-disc pl-6 mt-2 space-y-2">
+          <ul className="list-disc pl-4 sm:pl-6 mt-2 space-y-2">
             <li><strong className="text-white">The right to access</strong> – You have the right to request copies of your personal data. We may charge you a small fee for this service.</li>
             <li><strong className="text-white">The right to rectification</strong> – You have the right to request that we correct any information you believe is inaccurate. You also have the right to request that we complete the information you believe is incomplete.</li>
             <li><strong className="text-white">The right to erasure</strong> – You have the right to request that we erase your personal data, under certain conditions.</li>
@@ -119,9 +122,9 @@ export default function PrivacyPolicyPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-white text-lg font-bold border-l-4 border-red-600 pl-3">{title}</h2>
-      <div className="flex flex-col gap-3 pl-1">{children}</div>
+    <div className="flex flex-col gap-2.5 sm:gap-3">
+      <h2 className="text-white text-base sm:text-lg font-bold border-l-4 border-red-600 pl-2.5 sm:pl-3 leading-snug">{title}</h2>
+      <div className="flex flex-col gap-2.5 sm:gap-3 pl-0.5 sm:pl-1">{children}</div>
     </div>
   );
 }

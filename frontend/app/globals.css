@@ -33,6 +33,12 @@ body {
   overflow-x: hidden;
 }
 
+/* Prevent long URLs, code, and unbreakable words from breaking mobile layouts */
+a, p, span, li, h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
 /* Glassmorphism Utilities */
 .glass {
   background: var(--glass);

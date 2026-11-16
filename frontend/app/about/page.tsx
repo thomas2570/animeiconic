@@ -11,17 +11,17 @@ const FEATURES = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen pt-28 pb-20 px-4 md:px-8 max-w-4xl mx-auto flex flex-col gap-12">
+    <div className="min-h-screen pt-24 sm:pt-28 pb-20 px-3 sm:px-6 md:px-8 max-w-4xl mx-auto flex flex-col gap-8 sm:gap-12">
       {/* Header */}
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl font-black tracking-tighter text-white uppercase border-l-4 border-red-600 pl-4">
+      <div className="flex flex-col gap-2 sm:gap-3">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white uppercase border-l-4 border-red-600 pl-3 sm:pl-4">
           About Us
         </h1>
-        <p className="text-gray-400 pl-5">Who we are and what we stand for</p>
+        <p className="text-gray-400 pl-4 sm:pl-5 text-xs sm:text-sm">Who we are and what we stand for</p>
       </div>
 
       {/* Main Letter */}
-      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-8 md:p-12 flex flex-col gap-6 text-gray-300 leading-relaxed text-[15px] shadow-xl">
+      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-4 sm:p-7 md:p-10 flex flex-col gap-5 sm:gap-6 text-gray-300 leading-relaxed text-sm sm:text-[15px] shadow-xl break-words">
         
         <div className="flex items-center gap-3 mb-2">
           <div className="bg-red-600 p-2 rounded-lg shadow-md shadow-red-600/30">
