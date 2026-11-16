@@ -379,15 +379,6 @@ export default function WatchPage() {
           </div>
         )}
 
-        {hasDailymotionWorld && activeSource === dwIndex && (
-          <div className="w-full flex items-center justify-center gap-2 bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">
-            <Star size={13} className="fill-amber-300" />
-            <span>
-              Playing from <span className="text-amber-200">Dailymotion World</span>
-            </span>
-          </div>
-        )}
-
         {/* Title & Navigation row */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
