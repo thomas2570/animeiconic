@@ -185,6 +185,7 @@ router.get('/schedule', async (req, res) => {
       {
         $group: {
           _id: '$animeId',
+          episodeId: { $first: '$_id' },
           episodeNumber: { $first: '$episodeNumber' },
           createdAt: { $first: '$createdAt' },
           updatedAt: { $first: '$updatedAt' },
@@ -194,7 +195,12 @@ router.get('/schedule', async (req, res) => {
 
     const epMap = new Map();
     for (const ep of latestEps) {
-      epMap.set(ep._id.toString(), ep);
+      epMap.set(ep._id.toString(), {
+        _id: ep.episodeId,
+        episodeNumber: ep.episodeNumber,
+        createdAt: ep.createdAt,
+        updatedAt: ep.updatedAt,
+      });
     }
 
     const result = {};

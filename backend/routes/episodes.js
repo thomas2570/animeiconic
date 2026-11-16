@@ -118,10 +118,18 @@ router.get('/:animeId', async (req, res) => {
 });
 
 // @route   GET /api/episodes/single/:id
-// @desc    Get single episode by ID
+// @desc    Get single episode by ID (supports Episode ID or Anime ID fallback)
 router.get('/single/:id', async (req, res) => {
   try {
-    const episode = await Episode.findById(req.params.id);
+    let episode = null;
+    const mongoose = require('mongoose');
+    if (mongoose.Types.ObjectId.isValid(req.params.id)) {
+      episode = await Episode.findById(req.params.id);
+      if (!episode) {
+        // Fallback: If passed an anime ID, get the latest episode for that anime
+        episode = await Episode.findOne({ animeId: req.params.id }).sort({ episodeNumber: -1 });
+      }
+    }
     if (!episode) return res.status(404).json({ message: 'Episode not found' });
     res.json(episode);
   } catch (error) {
