@@ -298,35 +298,20 @@ export default function Navbar() {
                       </div>
 
                       {/* Menu Links */}
-                      <div className="p-1.5 flex flex-col gap-0.5">
+                      <div className="p-1.5 flex flex-col gap-1">
                         {user.role === "admin" && (
-                          <Link
-                            href="/admin"
-                            onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#ffd175] hover:bg-[#ffd175]/10 transition-colors"
-                          >
-                            <LayoutDashboard size={14} />
-                            <span>Control Panel</span>
-                          </Link>
+                          <>
+                            <Link
+                              href="/admin"
+                              onClick={() => setIsUserMenuOpen(false)}
+                              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#ffd175] hover:bg-[#ffd175]/10 transition-colors"
+                            >
+                              <LayoutDashboard size={14} />
+                              <span>Control Panel</span>
+                            </Link>
+                            <div className="border-t border-white/5 my-0.5" />
+                          </>
                         )}
-                        <Link
-                          href="/history"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
-                        >
-                          <Clock size={14} className="text-gray-400" />
-                          <span>Watch History</span>
-                        </Link>
-                        <Link
-                          href="/bookmarks"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
-                        >
-                          <Bookmark size={14} className="text-gray-400" />
-                          <span>Saved Bookmarks</span>
-                        </Link>
-
-                        <div className="border-t border-white/5 my-1" />
 
                         <button
                           onClick={handleLogout}
