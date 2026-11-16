@@ -89,11 +89,11 @@ const setupSyncCron = () => {
       }
     };
 
-    cron.schedule('30 9 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
-    cron.schedule('0 12 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
-    cron.schedule('30 17 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('35 9 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('5 12 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('35 17 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
 
-    console.log(`[Cron] ✅ Unified Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+    console.log(`[Cron] ✅ Unified Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
   } else {
     if (process.env.DONGHUAFUN_ENABLED === 'true') {
       const runDonghuaFunSync = () => {
@@ -102,10 +102,10 @@ const setupSyncCron = () => {
           console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
         );
       };
-      cron.schedule('30 9 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('0 12 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('30 17 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
-      console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+      cron.schedule('35 9 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('5 12 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('35 17 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
     }
 
     if (process.env.DONGHUAWORLD_ENABLED === 'true') {
@@ -116,10 +116,10 @@ const setupSyncCron = () => {
             console.error('[Cron] ❌ Unhandled error in DonghuaWorld sync:', err.message)
           );
       };
-      cron.schedule('30 9 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('0 12 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('30 17 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
-      console.log(`[Cron] ✅ DonghuaWorld Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+      cron.schedule('35 9 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('5 12 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('35 17 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaWorld Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
     }
   }
 
