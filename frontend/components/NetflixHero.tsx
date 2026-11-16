@@ -86,11 +86,15 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [heroSlides.length, isPaused, goNext]);
 
+  const [bgFailed, setBgFailed] = useState<Record<number, boolean>>({});
+
   if (heroLoading) return <div className="h-[48vh] sm:h-[60vh] md:h-[70vh] bg-black animate-pulse" />;
   if (heroSlides.length === 0) return null;
 
   const current = heroSlides[heroIndex];
-  const heroBg = current?.anime?.banner || current?.anime?.poster || current?.episode?.thumbnail;
+  const heroBg = !bgFailed[heroIndex] && current?.anime?.banner && !current?.anime?.banner.includes("dmcdn.net")
+    ? current?.anime?.banner
+    : current?.anime?.poster || current?.episode?.thumbnail;
 
   return (
     <section
@@ -101,13 +105,19 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
       {/* Background Image & Overlays */}
       <div className={`absolute inset-0 transition-opacity duration-500 ${transitioning ? "opacity-0" : "opacity-100"}`}>
         <Image
+          key={`${heroIndex}-${bgFailed[heroIndex] ? "fallback" : "main"}`}
           src={heroBg || ""}
           alt={current.anime.title}
           fill
-          className="object-cover brightness-[0.55]"
+          className="object-cover brightness-[0.55] object-center"
           priority
           unoptimized
           sizes="100vw"
+          onError={() => {
+            if (!bgFailed[heroIndex]) {
+              setBgFailed((prev) => ({ ...prev, [heroIndex]: true }));
+            }
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#111319] via-black/20 to-transparent" />

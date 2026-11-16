@@ -58,17 +58,32 @@ export default function Home() {
 
         const sortedGroups: { dateStr: string; items: any[] }[] = [];
         const seen = new Set();
+        const now = Date.now();
         items.forEach((item: any) => {
-          const dateStr = new Date(item.episode.updatedAt || item.episode.createdAt || Date.now()).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          const date = new Date(item.episode.updatedAt || item.episode.createdAt || Date.now());
+          const ageInDays = (now - date.getTime()) / (1000 * 60 * 60 * 24);
+          // Only group recently crawled / active days (within 7 days) so old historical syncs don't appear as daily releases
+          if (ageInDays > 7) return;
+
+          const dateStr = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
           if (!seen.has(dateStr)) {
             seen.add(dateStr);
             sortedGroups.push({ dateStr, items: groups[dateStr] });
           }
         });
 
+        // Safety fallback: if no items in last 7 days, show the latest available group
+        if (sortedGroups.length === 0 && items.length > 0) {
+          const fallbackDateStr = new Date(items[0].episode.updatedAt || items[0].episode.createdAt || Date.now())
+            .toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          sortedGroups.push({ dateStr: fallbackDateStr, items: groups[fallbackDateStr] || items.slice(0, 16) });
+        }
+
         setGroupedReleases(sortedGroups);
-        if (sortedGroups.length > 0) {
+        if (sortedGroups.length > 0 && sortedGroups[0].items.length > 0) {
           setHeroSlides(sortedGroups[0].items.slice(0, 8));
+        } else if (items.length > 0) {
+          setHeroSlides(items.slice(0, 8));
         }
       } catch (error) {
         console.error("Error fetching latest releases:", error);

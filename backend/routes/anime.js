@@ -30,7 +30,7 @@ router.get('/', async (req, res) => {
   const addMaxEpisode = {
     $addFields: {
       episodeCount: { $max: '$_eps.episodeNumber' },
-      lastEpisodeAt: { $max: '$_eps.createdAt' }
+      lastEpisodeAt: { $max: { $ifNull: ['$_eps.updatedAt', '$_eps.createdAt'] } }
     }
   };
   const dropLookup = { $project: { _eps: 0 } };
