@@ -18,6 +18,35 @@ const { syncVideos, getAccessToken } = require('../services/dailymotionService')
 let lastSyncResult = null;
 let isSyncing      = false;
 
+// ── GET /api/sync/admin-stats ────────────────────────────────────────────────
+// Fast real-time counts and coverage for admin dashboard
+router.get('/admin-stats', async (req, res) => {
+  try {
+    const Anime = require('../models/Anime');
+    const Episode = require('../models/Episode');
+
+    const [totalAnime, totalEpisodes, twoPlus] = await Promise.all([
+      Anime.countDocuments(),
+      Episode.countDocuments(),
+      Episode.countDocuments({ 'sources.1': { $exists: true } }),
+    ]);
+
+    const pct2Plus = totalEpisodes > 0 ? ((twoPlus / totalEpisodes) * 100).toFixed(1) : '0';
+
+    res.json({
+      totalAnime,
+      totalEpisodes,
+      coverage: {
+        total: totalEpisodes,
+        twoOrMore: twoPlus,
+        pct2Plus,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // ── POST /api/sync ────────────────────────────────────────────────────────────
 /**
  * Trigger a manual sync.

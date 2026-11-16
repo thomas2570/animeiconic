@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Edit, Trash2, Video, Database, RefreshCw, Loader2, Image as ImageIcon, Globe, ShieldAlert, Activity } from "lucide-react";
+import { Plus, Search, Edit, Trash2, Video, Database, RefreshCw, Loader2, Image as ImageIcon, Globe, ShieldAlert, Activity, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useModal } from "@/context/ModalContext";
@@ -33,6 +33,18 @@ export default function AdminDashboard() {
   const [animeList, setAnimeList] = useState<any[]>([]);
   const [episodeList, setEpisodeList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [episodesLoading, setEpisodesLoading] = useState(false);
+  const [episodePage, setEpisodePage] = useState(1);
+  const [episodeTotalPages, setEpisodeTotalPages] = useState(1);
+  const [stats, setStats] = useState<{
+    totalAnime: number;
+    totalEpisodes: number;
+    coverage: { total: number; twoOrMore: number; pct2Plus: string } | null;
+  }>({
+    totalAnime: 0,
+    totalEpisodes: 0,
+    coverage: null,
+  });
   const [activeTab, setActiveTab] = useState<'anime' | 'episodes'>('anime');
   const [syncing, setSyncing] = useState<string | null>(null); // key of the action currently running
   const [coverage, setCoverage] = useState<any>(null);
@@ -60,12 +72,24 @@ export default function AdminDashboard() {
   }, [router]);
 
   useEffect(() => {
+    fetchStats();
     fetchAnime();
+    fetchEpisodes(1, "");
   }, []);
 
-  useEffect(() => {
-    if (activeTab === 'episodes') fetchEpisodes();
-  }, [activeTab]);
+  const fetchStats = async () => {
+    try {
+      const { data } = await api.get('/sync/admin-stats');
+      setStats({
+        totalAnime: data.totalAnime || 0,
+        totalEpisodes: data.totalEpisodes || 0,
+        coverage: data.coverage || null,
+      });
+      if (data.coverage) setCoverage(data.coverage);
+    } catch (err) {
+      console.error("Failed to fetch admin stats:", err);
+    }
+  };
 
   // ── Sync triggers ─────────────────────────────────────────────────────────
 
@@ -83,8 +107,9 @@ export default function AdminDashboard() {
         s.errors !== undefined && `Errors: ${s.errors}`,
       ].filter(Boolean);
       alert(`✅ ${label} complete!${parts.length ? "\n\n" + parts.join("\n") : ""}`);
+      await fetchStats();
       await fetchAnime();
-      if (activeTab === 'episodes') await fetchEpisodes();
+      await fetchEpisodes(1, searchTerm);
     } catch (error: any) {
       alert(`${label} failed: ${error.response?.data?.message || error.message}`);
     } finally {
@@ -105,6 +130,17 @@ export default function AdminDashboard() {
     try {
       const { data } = await api.get('/sync/coverage');
       setCoverage(data);
+      if (data.total) {
+        setStats(prev => ({
+          ...prev,
+          totalEpisodes: data.total,
+          coverage: {
+            total: data.total,
+            twoOrMore: data.twoOrMore,
+            pct2Plus: data.pct2Plus,
+          }
+        }));
+      }
     } catch (error: any) {
       alert(`Coverage report failed: ${error.response?.data?.message || error.message}`);
     } finally {
@@ -136,8 +172,9 @@ export default function AdminDashboard() {
       setSyncing('prune');
       const { data } = await api.post('/sync/prune', { confirm: true });
       alert(`✅ ${data.message}`);
+      await fetchStats();
       await fetchAnime();
-      if (activeTab === 'episodes') await fetchEpisodes();
+      await fetchEpisodes(1, searchTerm);
     } catch (error: any) {
       alert(`Prune failed: ${error.response?.data?.message || error.message}`);
     } finally {
@@ -168,6 +205,7 @@ export default function AdminDashboard() {
       setSyncing('fix-servers');
       const { data } = await api.post('/sync/fix-servers', { confirm: true });
       alert(`✅ ${data.message}`);
+      await fetchStats();
     } catch (error: any) {
       alert(`Fix servers failed: ${error.response?.data?.message || error.message}`);
     } finally {
@@ -176,9 +214,13 @@ export default function AdminDashboard() {
   };
 
   const fetchAnime = async () => {
+    setLoading(true);
     try {
-      const { data } = await api.get('/anime?limit=100');
+      const { data } = await api.get('/anime?limit=500');
       setAnimeList(data.animeList || []);
+      if (data.totalAnime) {
+        setStats(prev => ({ ...prev, totalAnime: data.totalAnime }));
+      }
     } catch (error) {
       console.error("Error fetching anime:", error);
     } finally {
@@ -186,17 +228,17 @@ export default function AdminDashboard() {
     }
   };
 
-  const fetchEpisodes = async () => {
+  const fetchEpisodes = async (page = 1, search = "") => {
+    setEpisodesLoading(true);
     try {
-      // Fetch episodes for all anime
-      const episodes: any[] = [];
-      for (const anime of animeList) {
-        const { data } = await api.get(`/episodes/${anime._id}`);
-        episodes.push(...data.map((ep: any) => ({ ...ep, animeName: anime.title, animePoster: anime.poster })));
-      }
-      setEpisodeList(episodes);
+      const { data } = await api.get(`/episodes/admin-list?page=${page}&limit=50&search=${encodeURIComponent(search)}`);
+      setEpisodeList(data.episodes || []);
+      setEpisodePage(data.page || 1);
+      setEpisodeTotalPages(data.totalPages || 1);
     } catch (error) {
       console.error("Error fetching episodes:", error);
+    } finally {
+      setEpisodesLoading(false);
     }
   };
 
@@ -212,6 +254,7 @@ export default function AdminDashboard() {
     try {
       await api.delete(`/anime/${id}`);
       setAnimeList(prev => prev.filter(a => a._id !== id));
+      await fetchStats();
     } catch {
       alert("Failed to delete anime");
     } finally {
@@ -231,6 +274,7 @@ export default function AdminDashboard() {
     try {
       await api.delete(`/episodes/${id}`);
       setEpisodeList(prev => prev.filter(e => e._id !== id));
+      await fetchStats();
     } catch {
       alert("Failed to delete episode");
     } finally {
@@ -238,12 +282,18 @@ export default function AdminDashboard() {
     }
   };
 
+  useEffect(() => {
+    if (activeTab === 'episodes') {
+      const timer = setTimeout(() => {
+        fetchEpisodes(1, searchTerm);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [searchTerm, activeTab]);
+
   const filteredAnime = animeList.filter(a => a.title?.toLowerCase().includes(searchTerm.toLowerCase()));
-  const filteredEpisodes = episodeList.filter(e =>
-    e.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    e.animeName?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-  const totalEpisodes = episodeList.length;
+  const filteredEpisodes = episodeList;
+  const totalEpisodes = stats.totalEpisodes;
 
   return (
     <div className="flex flex-col gap-8 p-4 md:p-8 max-w-7xl mx-auto min-h-screen">
@@ -256,12 +306,12 @@ export default function AdminDashboard() {
         <div className="flex items-center gap-4">
           <div className="bg-[#0f0f0f] border border-white/10 rounded-xl p-1 flex">
             <button onClick={() => setActiveTab('anime')}
-              className={cn("px-6 py-2 rounded-lg text-sm font-bold transition-all",
+              className={cn("px-6 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer",
                 activeTab === 'anime' ? "bg-red-600 text-white shadow-lg" : "text-gray-400 hover:text-white")}>
               Anime
             </button>
             <button onClick={() => setActiveTab('episodes')}
-              className={cn("px-6 py-2 rounded-lg text-sm font-bold transition-all",
+              className={cn("px-6 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer",
                 activeTab === 'episodes' ? "bg-red-600 text-white shadow-lg" : "text-gray-400 hover:text-white")}>
               Episodes
             </button>
@@ -277,29 +327,33 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
           <Database className="text-red-500 mb-1" size={20} />
-          <span className="text-gray-400 text-xs">Total Anime</span>
-          <span className="text-3xl font-black">{animeList.length}</span>
+          <span className="text-gray-400 text-xs font-semibold">Total Anime</span>
+          <span className="text-3xl font-black text-white">{stats.totalAnime || animeList.length}</span>
+          <span className="text-[11px] text-gray-500">Live library catalog</span>
         </div>
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
           <Video className="text-blue-500 mb-1" size={20} />
-          <span className="text-gray-400 text-xs">Total Episodes</span>
-          <span className="text-3xl font-black">{totalEpisodes || episodeList.length}</span>
+          <span className="text-gray-400 text-xs font-semibold">Total Episodes</span>
+          <span className="text-3xl font-black text-white">{stats.totalEpisodes ? stats.totalEpisodes.toLocaleString() : "Loading..."}</span>
+          <span className="text-[11px] text-gray-500">Real-time database count</span>
         </div>
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
           <Activity className="text-amber-400 mb-1" size={20} />
-          <span className="text-gray-400 text-xs">2+ Server Coverage</span>
-          <span className="text-3xl font-black">
-            {coverage ? `${coverage.coveragePct}%` : "—"}
+          <span className="text-gray-400 text-xs font-semibold">2+ Server Coverage</span>
+          <span className="text-3xl font-black text-white">
+            {stats.coverage ? `${stats.coverage.pct2Plus}%` : coverage ? `${coverage.coveragePct}%` : "—"}
           </span>
           <span className="text-[11px] text-gray-500">
-            {coverage
+            {stats.coverage
+              ? `${stats.coverage.twoOrMore.toLocaleString()} / ${stats.coverage.total.toLocaleString()} eps`
+              : coverage
               ? `${coverage.hasBothDailymotionServers} eps w/ both DM servers`
-              : "Run coverage report below"}
+              : "Live multi-source coverage"}
           </span>
         </div>
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col justify-between gap-2">
           <div>
-            <p className="text-gray-400 text-xs mb-1">Auto-Sync Schedule</p>
+            <p className="text-gray-400 text-xs mb-1 font-semibold">Auto-Sync Schedule</p>
             <p className="text-green-500 font-bold text-sm leading-snug">✅ Every 15 min</p>
             <p className="text-gray-500 text-[11px] leading-snug mt-1">
               DonghuaFun 9:00 AM / 4:30 PM<br />
@@ -307,7 +361,7 @@ export default function AdminDashboard() {
             </p>
           </div>
           <button onClick={handleSync} disabled={syncing !== null}
-            className="flex items-center justify-center gap-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-all disabled:opacity-60">
+            className="flex items-center justify-center gap-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-all disabled:opacity-60 cursor-pointer">
             {syncing === 'legacy' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
             {syncing === 'legacy' ? "Syncing..." : "Dailymotion Sync"}
           </button>
@@ -432,49 +486,94 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {filteredEpisodes.map((ep) => (
-                  <tr key={ep._id} className="hover:bg-white/5 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="w-20 aspect-video rounded overflow-hidden bg-white/5 flex-shrink-0">
-                        {ep.thumbnail ? (
-                          <img src={ep.thumbnail} className="object-cover w-full h-full" alt="" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center"><Video size={14} className="text-gray-600" /></div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-bold max-w-[200px]">
-                      <p className="truncate">{ep.animeName}</p>
-                      <p className="text-xs text-gray-500 truncate font-normal mt-0.5">{ep.title}</p>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-gray-300">Ep {ep.episodeNumber}</td>
-                    <td className="px-6 py-4 text-xs text-gray-500 max-w-[180px]">
-                      {ep.description
-                        ? <span className="line-clamp-2 text-gray-400">{ep.description}</span>
-                        : <span className="italic text-gray-600">No description</span>
-                      }
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3 justify-end">
-                        <button onClick={() => router.push(`/admin/edit-episode/${ep._id}`)}
-                          className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-all" title="Edit">
-                          <Edit size={16} />
-                        </button>
-                        <button onClick={() => handleDeleteEpisode(ep._id, ep.episodeNumber)} disabled={deleting === ep._id}
-                          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all" title="Delete">
-                          {deleting === ep._id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-                        </button>
+                {episodesLoading ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-16 text-center text-gray-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <Loader2 className="animate-spin text-red-500" size={20} />
+                        <span>Loading episodes...</span>
                       </div>
                     </td>
                   </tr>
-                ))}
-                {filteredEpisodes.length === 0 && (
-                  <tr><td colSpan={5} className="px-6 py-12 text-center text-gray-500">
-                    {animeList.length === 0 ? "Sync anime first to see episodes." : "Click Episodes tab after syncing to see episodes."}
-                  </td></tr>
+                ) : (
+                  <>
+                    {filteredEpisodes.map((ep) => (
+                      <tr key={ep._id} className="hover:bg-white/5 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="w-20 aspect-video rounded overflow-hidden bg-white/5 flex-shrink-0">
+                            {ep.thumbnail ? (
+                              <img src={ep.thumbnail} className="object-cover w-full h-full" alt="" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center"><Video size={14} className="text-gray-600" /></div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-sm font-bold max-w-[200px]">
+                          <p className="truncate">{ep.animeName}</p>
+                          <p className="text-xs text-gray-500 truncate font-normal mt-0.5">{ep.title}</p>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-300">Ep {ep.episodeNumber}</td>
+                        <td className="px-6 py-4 text-xs text-gray-500 max-w-[180px]">
+                          {ep.description
+                            ? <span className="line-clamp-2 text-gray-400">{ep.description}</span>
+                            : <span className="italic text-gray-600">No description</span>
+                          }
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3 justify-end">
+                            <button onClick={() => router.push(`/admin/edit-episode/${ep._id}`)}
+                              className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-all" title="Edit">
+                              <Edit size={16} />
+                            </button>
+                            <button onClick={() => handleDeleteEpisode(ep._id, ep.episodeNumber)} disabled={deleting === ep._id}
+                              className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all" title="Delete">
+                              {deleting === ep._id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredEpisodes.length === 0 && (
+                      <tr><td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                        No episodes found.
+                      </td></tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>
+
+            {/* Pagination Controls */}
+            {episodeTotalPages > 1 && (
+              <div className="flex items-center justify-between px-6 py-4 border-t border-white/5 bg-white/[0.02]">
+                <div className="text-xs text-gray-400">
+                  Page <span className="text-white font-bold">{episodePage}</span> of{" "}
+                  <span className="text-white font-bold">{episodeTotalPages}</span> (Showing up to 50 per page)
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const prev = Math.max(1, episodePage - 1);
+                      fetchEpisodes(prev, searchTerm);
+                    }}
+                    disabled={episodePage <= 1 || episodesLoading}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    <ChevronLeft size={14} /> Previous
+                  </button>
+                  <button
+                    onClick={() => {
+                      const next = Math.min(episodeTotalPages, episodePage + 1);
+                      fetchEpisodes(next, searchTerm);
+                    }}
+                    disabled={episodePage >= episodeTotalPages || episodesLoading}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  >
+                    Next <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

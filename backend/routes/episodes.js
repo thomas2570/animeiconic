@@ -107,6 +107,52 @@ router.get('/latest', async (req, res) => {
   }
 });
 
+// @route   GET /api/episodes/admin-list
+// @desc    Fast paginated episode list for Admin Control Panel
+router.get('/admin-list', async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const search = (req.query.search || '').trim();
+
+    let query = {};
+    if (search) {
+      const matchingAnime = await Anime.find({ title: { $regex: search, $options: 'i' } }).select('_id');
+      const animeIds = matchingAnime.map((a) => a._id);
+      query.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { animeId: { $in: animeIds } },
+      ];
+    }
+
+    const [total, episodes] = await Promise.all([
+      Episode.countDocuments(query),
+      Episode.find(query)
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('animeId', 'title poster slug')
+        .lean(),
+    ]);
+
+    const formatted = episodes.map((ep) => ({
+      ...ep,
+      animeName: ep.animeId?.title || 'Unknown Anime',
+      animePoster: ep.animeId?.poster || '',
+      animeSlug: ep.animeId?.slug || '',
+    }));
+
+    res.json({
+      episodes: formatted,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // @route   GET /api/episodes/:animeId
 // @desc    Get episodes for a specific anime
 router.get('/:animeId', async (req, res) => {

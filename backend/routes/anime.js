@@ -58,6 +58,7 @@ router.get('/', async (req, res) => {
 
     res.json({
       animeList,
+      totalAnime: count,
       totalPages: Math.ceil(count / limit),
       currentPage: page
     });
