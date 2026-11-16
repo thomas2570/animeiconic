@@ -5,9 +5,11 @@ import { ArrowLeft, Save, Loader2, Image as ImageIcon, Type, Calendar, Tags, Ali
 import Link from "next/link";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useModal } from "@/context/ModalContext";
 
 export default function AddAnime() {
   const [loading, setLoading] = useState(false);
+  const { alert } = useModal();
   const [formData, setFormData] = useState({
     title: "",
     slug: "",

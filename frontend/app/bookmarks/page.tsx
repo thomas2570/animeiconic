@@ -3,9 +3,11 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Bookmark, Trash2, Play, BookmarkX } from "lucide-react";
+import { useModal } from "@/context/ModalContext";
 
 export default function BookmarksPage() {
   const [bookmarks, setBookmarks] = useState<any[]>([]);
+  const { confirm } = useModal();
 
   useEffect(() => {
     try {
@@ -20,8 +22,15 @@ export default function BookmarksPage() {
     localStorage.setItem("bookmarks", JSON.stringify(updated));
   };
 
-  const clearAll = () => {
-    if (confirm("Remove all bookmarks?")) {
+  const clearAll = async () => {
+    const ok = await confirm({
+      title: "Remove All Bookmarks",
+      message: "Are you sure you want to remove all saved bookmarks from your list?",
+      confirmText: "Remove All",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (ok) {
       localStorage.removeItem("bookmarks");
       setBookmarks([]);
     }

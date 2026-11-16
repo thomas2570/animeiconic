@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Search, Edit, Trash2, Video, Database, RefreshCw, Loader2, Image as ImageIcon, Globe, ShieldAlert, Activity } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useModal } from "@/context/ModalContext";
 
 const SyncButton = ({ action, label, onClick, variant = "default", icon, busy }: {
   action: string; label: string; onClick: () => void;
@@ -39,6 +40,7 @@ export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
   const router = useRouter();
+  const { confirm, alert } = useModal();
 
   useEffect(() => {
     fetchAnime();
@@ -107,7 +109,13 @@ export default function AdminDashboard() {
         `DonghuaWorld-only: ${s.dwOnly}\n` +
         `Episodes to delete: ${s.episodes}\n\n` +
         `Delete these ${total} anime (keeps only content common to BOTH sites)?`;
-      if (!confirm(msg)) return;
+      const ok = await confirm({
+        title: "Prune Non-Common Anime",
+        message: msg,
+        confirmText: "Prune Anime",
+        variant: "danger",
+      });
+      if (!ok) return;
       setSyncing('prune');
       const { data } = await api.post('/sync/prune', { confirm: true });
       alert(`✅ ${data.message}`);
@@ -133,7 +141,13 @@ export default function AdminDashboard() {
         `Dead Dailymotion sources: ${preview.deadSourcesFound}\n` +
         `Episodes affected: ${preview.episodesAffected}\n\n` +
         `Remove them? (The next DonghuaFun sync re-verifies and only re-attaches live ids.)`;
-      if (!confirm(msg)) return;
+      const ok = await confirm({
+        title: "Fix Dead Dailymotion Servers",
+        message: msg,
+        confirmText: "Fix Servers",
+        variant: "warning",
+      });
+      if (!ok) return;
       setSyncing('fix-servers');
       const { data } = await api.post('/sync/fix-servers', { confirm: true });
       alert(`✅ ${data.message}`);
@@ -170,7 +184,13 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteAnime = async (id: string, title: string) => {
-    if (!confirm(`Delete "${title}" and ALL its episodes? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: "Delete Anime Series",
+      message: `Are you sure you want to delete "${title}" and ALL its episodes? This cannot be undone.`,
+      confirmText: "Delete Anime",
+      variant: "danger",
+    });
+    if (!ok) return;
     setDeleting(id);
     try {
       await api.delete(`/anime/${id}`);
@@ -183,7 +203,13 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteEpisode = async (id: string, epNum: number) => {
-    if (!confirm(`Delete Episode ${epNum}? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: "Delete Episode",
+      message: `Are you sure you want to delete Episode ${epNum}? This cannot be undone.`,
+      confirmText: "Delete Episode",
+      variant: "danger",
+    });
+    if (!ok) return;
     setDeleting(id);
     try {
       await api.delete(`/episodes/${id}`);

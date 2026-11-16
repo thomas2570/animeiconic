@@ -8,10 +8,12 @@ import {
 import Link from "next/link";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useModal } from "@/context/ModalContext";
 
 export default function EditEpisode() {
   const { id } = useParams();
   const router = useRouter();
+  const { alert } = useModal();
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [uploading, setUploading] = useState(false);

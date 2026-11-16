@@ -3,9 +3,11 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Clock, Trash2, Play } from "lucide-react";
+import { useModal } from "@/context/ModalContext";
 
 export default function HistoryPage() {
   const [history, setHistory] = useState<any[]>([]);
+  const { confirm } = useModal();
 
   useEffect(() => {
     try {
@@ -14,8 +16,15 @@ export default function HistoryPage() {
     } catch {}
   }, []);
 
-  const clearHistory = () => {
-    if (confirm("Clear all watch history?")) {
+  const clearHistory = async () => {
+    const ok = await confirm({
+      title: "Clear Watch History",
+      message: "Are you sure you want to clear all your watch history? This action cannot be undone.",
+      confirmText: "Clear All",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (ok) {
       localStorage.removeItem("watch_history");
       setHistory([]);
     }

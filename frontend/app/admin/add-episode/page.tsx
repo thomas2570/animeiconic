@@ -5,11 +5,13 @@ import { ArrowLeft, Save, Loader2, PlayCircle, Globe, Type, Upload, X, Layers } 
 import Link from "next/link";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useModal } from "@/context/ModalContext";
 
 export default function AddEpisode() {
   const [animeList, setAnimeList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingAnime, setFetchingAnime] = useState(true);
+  const { alert } = useModal();
   
   const [formData, setFormData] = useState({
     animeId: "",

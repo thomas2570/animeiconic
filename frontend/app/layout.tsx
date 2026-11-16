@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ImageFallback from "@/components/ImageFallback";
+import { ModalProvider } from "@/context/ModalContext";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -21,12 +22,14 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.className} bg-black min-h-screen text-white antialiased flex flex-col`}>
-        <Navbar />
-        <ImageFallback />
-        <main className="pt-20 flex-1 pb-16 md:pb-0">
-          {children}
-        </main>
-        <Footer />
+        <ModalProvider>
+          <Navbar />
+          <ImageFallback />
+          <main className="pt-20 flex-1 pb-16 md:pb-0">
+            {children}
+          </main>
+          <Footer />
+        </ModalProvider>
       </body>
     </html>
   );
