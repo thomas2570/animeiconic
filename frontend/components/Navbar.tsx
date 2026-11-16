@@ -142,7 +142,11 @@ export default function Navbar() {
       <nav
         className={cn(
           "fixed top-0 w-full z-50 transition-all duration-300",
-          isScrolled ? "bg-[#111319]/95 backdrop-blur-md shadow-xl shadow-black/50" : "bg-[#111319]"
+          isMobileMenuOpen
+            ? "bg-[#111319]"
+            : isScrolled
+              ? "bg-[#111319]/95 backdrop-blur-md shadow-xl shadow-black/50"
+              : "bg-[#111319]"
         )}
       >
         {/* Main Top Bar */}
@@ -464,117 +468,117 @@ export default function Navbar() {
             </div>
           </div>
         </div>
+      </nav>
 
-        {/* ── Full-Screen Mobile Drawer: Completely covers page (No background showing) ── */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden fixed inset-0 top-[52px] sm:top-[56px] z-50 bg-[#111319] flex flex-col justify-between overflow-y-auto px-4 py-5 animate-in fade-in duration-200">
-            <div className="flex flex-col gap-4">
-              {/* Login / Register Prominent Button / User Card */}
-              {user ? (
-                <div className="bg-[#181a22] border border-white/10 rounded-2xl p-4 flex items-center justify-between shadow-lg">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center font-black text-sm",
-                        user.role === "admin"
-                          ? "bg-[#ffd175] text-black"
-                          : "bg-[#00cc4c] text-black"
-                      )}
-                    >
-                      {displayName[0]?.toUpperCase() || "U"}
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="font-bold text-sm text-white">{displayName}</span>
-                      <span className="text-[10px] text-[#ffd175] font-semibold uppercase tracking-wider">
-                        {user.role === "admin" ? "Administrator" : "Member"}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {user.role === "admin" && (
-                      <Link
-                        href="/admin"
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className="text-xs font-bold text-black bg-[#ffd175] hover:bg-[#ffde9c] px-2.5 py-1.5 rounded-lg flex items-center gap-1"
-                      >
-                        <LayoutDashboard size={13} /> Panel
-                      </Link>
+      {/* ── Full-Screen Mobile Drawer: Completely covers page (Moved OUTSIDE <nav> to prevent backdrop-blur containing block collapse) ── */}
+      {isMobileMenuOpen && (
+        <div className="md:hidden fixed inset-x-0 bottom-0 top-[52px] sm:top-[56px] z-40 bg-[#111319] flex flex-col justify-between overflow-y-auto px-4 py-5 animate-in fade-in duration-200">
+          <div className="flex flex-col gap-4">
+            {/* Login / Register Prominent Button / User Card */}
+            {user ? (
+              <div className="bg-[#181a22] border border-white/10 rounded-2xl p-4 flex items-center justify-between shadow-lg">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={cn(
+                      "w-10 h-10 rounded-full flex items-center justify-center font-black text-sm",
+                      user.role === "admin"
+                        ? "bg-[#ffd175] text-black"
+                        : "bg-[#00cc4c] text-black"
                     )}
-                    <button
-                      onClick={handleLogout}
-                      className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
-                      title="Logout"
-                    >
-                      <LogOut size={16} />
-                    </button>
+                  >
+                    {displayName[0]?.toUpperCase() || "U"}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-sm text-white">{displayName}</span>
+                    <span className="text-[10px] text-[#ffd175] font-semibold uppercase tracking-wider">
+                      {user.role === "admin" ? "Administrator" : "Member"}
+                    </span>
                   </div>
                 </div>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#00cc4c] hover:bg-[#00b040] text-black font-black text-sm uppercase tracking-wider shadow-lg shadow-[#00cc4c]/25 transition-all active:scale-[0.98] cursor-pointer"
-                >
-                  <User size={18} className="fill-black" />
-                  <span>Login / Register</span>
-                </Link>
-              )}
-
-              {/* Navigation Links with Icons and Arrows */}
-              <div className="flex flex-col gap-1 bg-[#16181f] border border-white/5 rounded-2xl p-2 shadow-lg">
-                {NAV_LINKS.map((link) => {
-                  const Icon = link.icon;
-                  const isActive = pathname === link.href;
-
-                  return (
+                <div className="flex items-center gap-2">
+                  {user.role === "admin" && (
                     <Link
-                      key={link.href}
-                      href={link.href}
+                      href="/admin"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between px-3.5 py-3 rounded-xl transition-all cursor-pointer",
-                        isActive
-                          ? "bg-[#00cc4c]/15 text-[#00cc4c] font-black"
-                          : link.highlight
-                            ? "text-[#ffd175] hover:bg-white/5 font-bold"
-                            : "text-gray-200 hover:bg-white/5 hover:text-white font-semibold"
-                      )}
+                      className="text-xs font-bold text-black bg-[#ffd175] hover:bg-[#ffde9c] px-2.5 py-1.5 rounded-lg flex items-center gap-1"
                     >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center",
-                            isActive
-                              ? "bg-[#00cc4c] text-black"
-                              : link.highlight
-                                ? "bg-[#ffd175]/15 text-[#ffd175]"
-                                : "bg-white/5 text-gray-300"
-                          )}
-                        >
-                          <Icon size={16} />
-                        </div>
-                        <span className="text-sm">{link.label}</span>
-                      </div>
-                      <ChevronRight
-                        size={15}
-                        className={cn(
-                          "transition-transform",
-                          isActive ? "text-[#00cc4c]" : "text-gray-600"
-                        )}
-                      />
+                      <LayoutDashboard size={13} /> Panel
                     </Link>
-                  );
-                })}
+                  )}
+                  <button
+                    onClick={handleLogout}
+                    className="p-2 text-gray-400 hover:text-red-400 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
+                    title="Logout"
+                  >
+                    <LogOut size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <Link
+                href="/login"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#00cc4c] hover:bg-[#00b040] text-black font-black text-sm uppercase tracking-wider shadow-lg shadow-[#00cc4c]/25 transition-all active:scale-[0.98] cursor-pointer"
+              >
+                <User size={18} className="fill-black" />
+                <span>Login / Register</span>
+              </Link>
+            )}
 
-            {/* Clean bottom brand badge (About, Contact, DMCA, Disclaimer are completely hidden as requested!) */}
-            <div className="pt-6 pb-2 text-center text-[11px] text-gray-500 font-medium">
-              Anime Iconic • 3D Donghua Streaming
+            {/* Navigation Links with Icons and Arrows */}
+            <div className="flex flex-col gap-1 bg-[#16181f] border border-white/5 rounded-2xl p-2 shadow-lg">
+              {NAV_LINKS.map((link) => {
+                const Icon = link.icon;
+                const isActive = pathname === link.href;
+
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={cn(
+                      "flex items-center justify-between px-3.5 py-3 rounded-xl transition-all cursor-pointer",
+                      isActive
+                        ? "bg-[#00cc4c]/15 text-[#00cc4c] font-black"
+                        : link.highlight
+                          ? "text-[#ffd175] hover:bg-white/5 font-bold"
+                          : "text-gray-200 hover:bg-white/5 hover:text-white font-semibold"
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center",
+                          isActive
+                            ? "bg-[#00cc4c] text-black"
+                            : link.highlight
+                              ? "bg-[#ffd175]/15 text-[#ffd175]"
+                              : "bg-white/5 text-gray-300"
+                        )}
+                      >
+                        <Icon size={16} />
+                      </div>
+                      <span className="text-sm">{link.label}</span>
+                    </div>
+                    <ChevronRight
+                      size={15}
+                      className={cn(
+                        "transition-transform",
+                        isActive ? "text-[#00cc4c]" : "text-gray-600"
+                      )}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </div>
-        )}
-      </nav>
+
+          {/* Clean bottom brand badge (About, Contact, DMCA, Disclaimer are completely hidden as requested!) */}
+          <div className="pt-6 pb-2 text-center text-[11px] text-gray-500 font-medium">
+            Anime Iconic • 3D Donghua Streaming
+          </div>
+        </div>
+      )}
 
       {/* ── Native-Style Mobile Bottom Navigation Bar (hidden when full menu is open) ─ */}
       {!isMobileMenuOpen && (
