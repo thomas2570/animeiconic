@@ -130,14 +130,14 @@ export default function AdminDashboard() {
     try {
       const { data } = await api.get('/sync/coverage');
       setCoverage(data);
-      if (data.total) {
+      if (data && data.total != null) {
         setStats(prev => ({
           ...prev,
           totalEpisodes: data.total,
           coverage: {
             total: data.total,
-            twoOrMore: data.twoOrMore,
-            pct2Plus: data.pct2Plus,
+            twoOrMore: data.twoOrMore ?? data.twoPlus ?? 0,
+            pct2Plus: String(data.pct2Plus ?? data.coveragePct ?? "0"),
           }
         }));
       }
@@ -334,19 +334,25 @@ export default function AdminDashboard() {
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
           <Video className="text-blue-500 mb-1" size={20} />
           <span className="text-gray-400 text-xs font-semibold">Total Episodes</span>
-          <span className="text-3xl font-black text-white">{stats.totalEpisodes ? stats.totalEpisodes.toLocaleString() : "Loading..."}</span>
+          <span className="text-3xl font-black text-white">
+            {stats.totalEpisodes != null ? Number(stats.totalEpisodes).toLocaleString() : "Loading..."}
+          </span>
           <span className="text-[11px] text-gray-500">Real-time database count</span>
         </div>
         <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
           <Activity className="text-amber-400 mb-1" size={20} />
           <span className="text-gray-400 text-xs font-semibold">2+ Server Coverage</span>
           <span className="text-3xl font-black text-white">
-            {stats.coverage ? `${stats.coverage.pct2Plus}%` : coverage ? `${coverage.coveragePct}%` : "—"}
+            {stats.coverage?.pct2Plus != null
+              ? `${stats.coverage.pct2Plus}%`
+              : coverage?.coveragePct != null
+              ? `${coverage.coveragePct}%`
+              : "—"}
           </span>
           <span className="text-[11px] text-gray-500">
-            {stats.coverage
-              ? `${stats.coverage.twoOrMore.toLocaleString()} / ${stats.coverage.total.toLocaleString()} eps`
-              : coverage
+            {stats.coverage && stats.coverage.twoOrMore != null && stats.coverage.total != null
+              ? `${Number(stats.coverage.twoOrMore).toLocaleString()} / ${Number(stats.coverage.total).toLocaleString()} eps`
+              : coverage?.hasBothDailymotionServers != null
               ? `${coverage.hasBothDailymotionServers} eps w/ both DM servers`
               : "Live multi-source coverage"}
           </span>

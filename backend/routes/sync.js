@@ -401,6 +401,9 @@ router.get('/coverage', async (req, res) => {
       hasBothDailymotionServers: agg ? agg.withBothDm : 0,
       singleServerOnly         : agg ? agg.one : 0,
       byLabel,
+      twoOrMore                : multi,
+      twoPlus                  : multi,
+      pct2Plus                 : total ? ((multi / total) * 100).toFixed(1) : '0',
       coveragePct: total ? Math.round((multi / total) * 1000) / 10 : 0,
     });
   } catch (error) {
