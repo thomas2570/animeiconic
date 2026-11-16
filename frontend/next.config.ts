@@ -149,6 +149,26 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: '*.gtimg.cn',
       },
+      {
+        protocol: 'https',
+        hostname: 'image.tmdb.org',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.tmdb.org',
+      },
+      {
+        protocol: 'https',
+        hostname: 's4.anilist.co',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.anilist.co',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.wixmp.com',
+      },
     ],
   },
   turbopack: {
