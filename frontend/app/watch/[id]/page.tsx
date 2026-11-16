@@ -333,7 +333,7 @@ export default function WatchPage() {
                   return (
                     <iframe
                       key={src.videoId}
-                      src={`https://geo.dailymotion.com/player/x19frc.html?video=${src.videoId}`}
+                      src={`https://geo.dailymotion.com/player/x8lr5.html?video=${src.videoId}`}
                       className="w-full h-full"
                       allowFullScreen
                       allow="autoplay; fullscreen; picture-in-picture; web-share"
