@@ -37,6 +37,7 @@ const axios   = require('axios');
 const cheerio = require('cheerio');
 const Anime   = require('../models/Anime');
 const Episode = require('../models/Episode');
+const { pickBestMatch } = require('../utils/titleMatch');
 
 const DEFAULT_BASE     = 'https://donghuafun.com';
 const USER_AGENT       = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -69,6 +70,34 @@ const isDeadUpload = (url) => {
 // Concurrency guard — the cron fires every 15 min, but a full import takes a
 // while. A second trigger while one is running simply returns early.
 let _importRunning = false;
+
+// Verified Dailymotion IDs, cached per process so one sync run never hammers
+// the API for the same video twice. Deleted uploads never come back, so a
+// cached "dead" stays dead for the life of the process.
+const _dmAliveCache = new Map();
+
+/**
+ * isDmAlive
+ * True when the Dailymotion video still exists (API returns the id).
+ * Used to never attach (and to pull) Dailymotion sources that render the
+ * "This video cannot be played on this site" error.
+ */
+const isDmAlive = async (videoId) => {
+  if (_dmAliveCache.has(videoId)) return _dmAliveCache.get(videoId);
+  try {
+    const { data, status } = await axios.get(
+      `https://api.dailymotion.com/video/${encodeURIComponent(videoId)}?fields=id`,
+      { headers: { 'User-Agent': USER_AGENT }, timeout: 10000, validateStatus: () => true }
+    );
+    const alive = status === 200 && !!data.id;
+    _dmAliveCache.set(videoId, alive);
+    return alive;
+  } catch (error) {
+    // On API failure assume alive — never delete a working source on a hiccup.
+    _dmAliveCache.set(videoId, true);
+    return true;
+  }
+};
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -409,15 +438,12 @@ const fetchPlayConfig = async (base, id, sid, nid) => {
     `${base}/index.php/vod/play/id/${id}/sid/${sid}/nid/${nid}.html`
   );
 
-  const m = html.match(/var player_aaaa=\{(.*?)\}<\/script>/s) ||
-            html.match(/var player_aaaa=(\{.*?\})/s);
+  const m = html.match(/var player_[a-z0-9_]+\s*=\s*(\{.*?\})\s*;?\s*<\/script>/is) ||
+            html.match(/var player_[a-z0-9_]+\s*=\s*(\{.*\})\s*(?:;|<\/script>)/is);
   if (!m) return null;
 
-  // The first pattern captures the body WITHOUT the outer braces;
-  // the second captures the full object. Normalise so JSON.parse works.
-  const raw = m[1].trim().startsWith('{')
-    ? m[1]
-    : '{' + m[1] + '}';
+  // The captured group should now be the full JSON object.
+  const raw = m[1].trim();
 
   let config;
   try {
@@ -495,25 +521,40 @@ const findOrCreateAnime = async (info) => {
     title: { $regex: new RegExp('^' + escapeRegex(info.title) + '$', 'i') },
   });
 
+  // Fuzzy fallback — the same show may already exist under a slightly
+  // different name from donghuaworldService ("Swallowed Star – Warrior of the
+  // Galaxy" vs "Swallowed Star", "Shadow Star Season 4" vs "Shadow Star 4").
+  // Only used when the exact title match misses, so it can never override a
+  // perfect title match. The fuzzy pick is confirmed by episode-number overlap.
+  if (!anime) {
+    const allAnime = await Anime.find({}).select('_id title').lean();
+    const epCounts = await Episode.aggregate([
+      { $group: { _id: '$animeId', eps: { $addToSet: '$episodeNumber' } } },
+    ]);
+    const epsByAnime = new Map(epCounts.map((r) => [r._id.toString(), r.eps]));
+    allAnime.forEach((a) => { a.episodeNumbers = epsByAnime.get(a._id.toString()) || []; });
+
+    const best = pickBestMatch(allAnime, info.title, info.episodeNumbers || []);
+    if (best) anime = await Anime.findById(best._id);
+  }
+
   if (anime) {
     const updates = {};
-    // Always re-fetch poster — the scraper now only returns the REAL poster
-    // from this-pic-bj or og:image, so it's safe to overwrite any old/wrong one.
-    // (info.poster is already filtered against FOREIGN_POSTER_CDNS by the
-    // scraper, so this can never re-introduce a Kitsu/MyAnimeList cartoon.)
     if (info.poster && info.poster !== anime.poster) {
       updates.poster = info.poster;
     }
-    // Fill in missing fields
     if (!anime.description && info.description) updates.description = info.description;
     if (!anime.releaseYear && info.year) updates.releaseYear = info.year;
     if (info.score > 0 && !anime.rating) updates.rating = info.score;
     if (info.genres && info.genres.length && (!anime.genres || !anime.genres.length)) {
       updates.genres = info.genres;
     }
-    // Always update actors with scraped data
     if (info.actors && info.actors.length) {
       updates.actors = info.actors;
+    }
+    // Always keep the donghuafunId up to date
+    if (info.donghuafunId && anime.donghuafunId !== info.donghuafunId) {
+      updates.donghuafunId = info.donghuafunId;
     }
     if (Object.keys(updates).length) {
       await Anime.findByIdAndUpdate(anime._id, updates);
@@ -538,6 +579,7 @@ const findOrCreateAnime = async (info) => {
     releaseYear : info.year || undefined,
     rating      : info.score || 0,
     actors      : info.actors || [],
+    donghuafunId: info.donghuafunId || null,
     metadataFetched: true,   // donghuafun already provides the metadata
   });
 
@@ -559,10 +601,18 @@ const upsertEpisode = async ({ anime, epNumber, label, source, stats }) => {
   let episode = await Episode.findOne({ animeId: anime._id, episodeNumber: epNumber });
 
   if (episode) {
-    const exists = (episode.sources || []).some(
-      (s) => s.type === source.type && s.videoId === source.videoId
+    const existsIndex = (episode.sources || []).findIndex(
+      (s) => s.label === source.label || (s.type === source.type && s.videoId === source.videoId)
     );
-    if (!exists) {
+    
+    if (existsIndex !== -1) {
+      const existing = episode.sources[existsIndex];
+      if (existing.videoId !== source.videoId) {
+        episode.sources[existsIndex] = source;
+        await episode.save();
+        console.log(`[DonghuaFunService] 🔄 Updated "${source.label}" → "${anime.title}" EP${epNumber}`);
+      }
+    } else {
       episode.sources = [...(episode.sources || []), source];
       await episode.save();
       console.log(`[DonghuaFunService] 🔁 Attached "${source.label}" → "${anime.title}" EP${epNumber}`);
@@ -639,6 +689,8 @@ const processAnime = async (base, id, stats) => {
     genres,
     status,
     actors      : detail.actors.slice(0, 12),
+    donghuafunId: id,           // ← store the source numeric ID
+    episodeNumbers: detail.episodes.map((e) => e.epNumber),  // for fuzzy matching
   });
 
   // Group episodes by server
@@ -647,11 +699,37 @@ const processAnime = async (base, id, stats) => {
     (bySid[e.sid] = bySid[e.sid] || []).push(e);
   });
 
-  const serverOrder = Object.keys(bySid).map(Number).sort((a, b) => a - b);
+  // We know donghuafun uses up to 7 servers (sid 1-7). The detail page HTML
+  // only lists the sids it currently shows as tabs, but SOME sids may be
+  // present on the site but missing from the detail-page HTML (e.g. when
+  // Cloudflare blocks the detail page or a server is hidden).
+  // Strategy: use the detail-page sids as the episode-number source (nid map),
+  // but also probe sids 1-7 directly using nid=1 to discover hidden servers.
+  const ALL_SIDS = [1, 2, 3, 4, 5, 6, 7];
+  const serverOrder = [...new Set([
+    ...Object.keys(bySid).map(Number),
+    ...ALL_SIDS,
+  ])].sort((a, b) => a - b);
+
+  // Build a nid→epNumber map from what the detail page told us (sid=1 is
+  // the canonical episode ordering). All sids share the same nid sequence.
+  const nidToEp = {};
+  (bySid[1] || bySid[Object.keys(bySid)[0]] || []).forEach((e) => {
+    nidToEp[e.nid] = e.epNumber;
+  });
+  const maxNid = Math.max(...Object.values(nidToEp).map(Number), 0);
 
   // For each server, fetch its play pages (concurrently within the anime)
   for (const sid of serverOrder) {
-    const eps = bySid[sid].sort((a, b) => a.nid - b.nid);
+    // Use the detail-page episode list for known sids; for unknown sids,
+    // probe nid 1..maxNid directly.
+    const eps = (bySid[sid] || []).length > 0
+      ? bySid[sid].sort((a, b) => a.nid - b.nid)
+      : Object.entries(nidToEp).map(([nid, epNum]) => ({
+          sid, nid: Number(nid), label: `${epNum}`, epNumber: epNum,
+        })).sort((a, b) => a.nid - b.nid);
+
+    if (eps.length === 0) continue;
     stats.episodes += eps.length;
 
     // Small concurrency pool per server
@@ -662,7 +740,24 @@ const processAnime = async (base, id, stats) => {
         try {
           const cfg = await fetchPlayConfig(base, id, sid, ep.nid);
           const source = cfg ? buildSourceFromPlayConfig(cfg) : null;
-          if (source) {
+          // Skip empty sources (sid doesn't have this episode)
+          if (source && source.videoId) {
+            // If source is a dead Dailymotion upload, only pull it if other working sources exist;
+            // never strip an episode into an empty sources array.
+            if (source.type === 'dailymotion') {
+              const alive = await isDmAlive(source.videoId);
+              if (!alive) {
+                const existingEp = await Episode.findOne({ animeId: anime._id, episodeNumber: ep.epNumber });
+                if (existingEp && existingEp.sources && existingEp.sources.length > 1) {
+                  await Episode.updateOne(
+                    { animeId: anime._id, episodeNumber: ep.epNumber },
+                    { $pull: { sources: { type: 'dailymotion', videoId: source.videoId } } }
+                  );
+                }
+                stats.skipped++;
+                continue;
+              }
+            }
             await upsertEpisode({ anime, epNumber: ep.epNumber, label: ep.label, source, stats });
           } else {
             stats.skipped++;
@@ -772,4 +867,4 @@ const syncDonghuaFun = async ({ maxAnime = Infinity } = {}) => {
   return stats;
 };
 
-module.exports = { syncDonghuaFun, getCatalog, scrapeAnimeDetail, fetchPlayConfig, buildSourceFromPlayConfig };
+module.exports = { syncDonghuaFun, getCatalog, scrapeAnimeDetail, fetchPlayConfig, buildSourceFromPlayConfig, isDmAlive };

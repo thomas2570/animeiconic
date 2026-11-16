@@ -111,6 +111,25 @@ const animeSchema = new mongoose.Schema(
       ],
       default: [],
     },
+
+    /**
+     * Numeric ID of this anime on donghuafun.com
+     * Stored so re-scrape scripts can look up servers without title matching.
+     */
+    donghuafunId: {
+      type   : Number,
+      default: null,
+    },
+
+    /**
+     * Slug of this anime on donghuaworld.com (e.g. "swallowed-star")
+     * Stored so we know which shows exist on BOTH sites (common content)
+     * and can prune shows present on only one site.
+     */
+    donghuaworldId: {
+      type   : String,
+      default: null,
+    },
   },
   {
     timestamps: true,          // createdAt, updatedAt

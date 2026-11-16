@@ -89,6 +89,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'pics.dmm.co.jp',
       },
+      {
+        protocol: 'https',
+        hostname: 'donghuastream.org',
+      },
     ],
   },
   turbopack: {

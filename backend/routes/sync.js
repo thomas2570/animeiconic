@@ -252,6 +252,230 @@ router.post('/donghuafun', async (req, res) => {
   }
 });
 
+// ── POST /api/sync/donghuaworld ───────────────────────────────────────────────
+/**
+ * Manually trigger the donghuaworld.com catalog import.
+ *
+ * Query params (all optional):
+ *   maxAnime  – stop after importing this many anime (default: all)
+ *
+ * The sync only runs when DONGHUAWORLD_ENABLED=true in .env.
+ */
+router.post('/donghuaworld', async (req, res) => {
+  try {
+    if (process.env.DONGHUAWORLD_ENABLED !== 'true') {
+      return res.status(400).json({
+        success: false,
+        message: 'DONGHUAWORLD_ENABLED must be set to "true" in .env to run this sync.',
+      });
+    }
+
+    const { syncDonghuaWorld } = require('../services/donghuaworldService');
+    const maxAnime = parseInt(req.query.maxAnime, 10) || undefined;
+
+    const stats = await syncDonghuaWorld({ maxAnime });
+
+    return res.json({
+      success: true,
+      message: `DonghuaWorld import completed. Anime: ${stats.anime}, episodes added: ${stats.added}.`,
+      stats,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── GET /api/sync/coverage ───────────────────────────────────────────────────
+/**
+ * Server-coverage report.
+ *
+ * Counts episodes by how many video servers (sources) they carry, so you can
+ * monitor how much of the catalog has a working fallback — especially the
+ * second Dailymotion server from donghuaworld.com.
+ *
+ *   GET /api/sync/coverage
+ *
+ * Response:
+ *   total                       — all episodes
+ *   byServerCount               — { "0": n, "1": n, "2": n, "3+": n }
+ *   hasDailymotionWorld         — episodes with the "Dailymotion World" server
+ *   hasBothDailymotionServers   — episodes with BOTH Dailymotion + Dailymotion World
+ *   singleServerOnly            — episodes with exactly one server (no fallback)
+ *   byLabel                     — episodes per source label
+ *   coveragePct                 — % of episodes with 2+ servers
+ *
+ * "Working server" is counted per episode as: the number of entries in its
+ * `sources` array (legacy episodes that only have a top-level `videoId` count
+ * as 1). Episodes with 0 servers have no playable source at all.
+ */
+router.get('/coverage', async (req, res) => {
+  try {
+    const Episode = require('../models/Episode');
+
+    const [agg] = await Episode.aggregate([
+      {
+        $project: {
+          srcLen  : { $size: { $ifNull: ['$sources', []] } },
+          hasLegacy: {
+            $cond: [
+              { $ne: [{ $ifNull: ['$videoId', ''] }, ''] },
+              1, 0,
+            ],
+          },
+          labels: { $map: { input: { $ifNull: ['$sources', []] }, as: 's', in: '$$s.label' } },
+        },
+      },
+      {
+        $project: {
+          effective: { $max: ['$srcLen', '$hasLegacy'] },
+          hasDw     : { $in: ['Dailymotion World', '$labels'] },
+          hasDm     : { $in: ['Dailymotion', '$labels'] },
+        },
+      },
+      {
+        $group: {
+          _id       : null,
+          total     : { $sum: 1 },
+          zero      : { $sum: { $cond: [{ $eq: ['$effective', 0] }, 1, 0] } },
+          one       : { $sum: { $cond: [{ $eq: ['$effective', 1] }, 1, 0] } },
+          two       : { $sum: { $cond: [{ $eq: ['$effective', 2] }, 1, 0] } },
+          threePlus : { $sum: { $cond: [{ $gte: ['$effective', 3] }, 1, 0] } },
+          withDw    : { $sum: { $cond: ['$hasDw', 1, 0] } },
+          withBothDm: { $sum: { $cond: [{ $and: ['$hasDw', '$hasDm'] }, 1, 0] } },
+        },
+      },
+    ]);
+
+    const byLabelAgg = await Episode.aggregate([
+      { $unwind: { path: '$sources', preserveNullAndEmptyArrays: false } },
+      { $group: { _id: '$sources.label', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]);
+
+    const byLabel = {};
+    byLabelAgg.forEach((row) => { byLabel[row._id || '(no label)'] = row.count; });
+
+    const total = agg ? agg.total : 0;
+    const multi = agg ? agg.two + agg.threePlus : 0;
+
+    return res.json({
+      success   : true,
+      generatedAt: new Date().toISOString(),
+      total,
+      byServerCount: {
+        '0' : agg ? agg.zero : 0,
+        '1' : agg ? agg.one : 0,
+        '2' : agg ? agg.two : 0,
+        '3+': agg ? agg.threePlus : 0,
+      },
+      hasDailymotionWorld      : agg ? agg.withDw : 0,
+      hasBothDailymotionServers: agg ? agg.withBothDm : 0,
+      singleServerOnly         : agg ? agg.one : 0,
+      byLabel,
+      coveragePct: total ? Math.round((multi / total) * 1000) / 10 : 0,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── POST /api/sync/prune ──────────────────────────────────────────────────────
+/**
+ * Prune the catalog down to content that is COMMON to both source sites
+ * (donghuafun.com + donghuaworld.com).
+ *
+ *   POST /api/sync/prune            → dry-run preview (no deletion)
+ *   POST /api/sync/prune            body { confirm: true } → actually delete
+ *   POST /api/sync/prune?dry=true   → explicit dry-run
+ *
+ * Deletes anime that exist on only ONE of the two sites (DonghuaFun-only or
+ * DonghuaWorld-only) plus their orphan episodes. Anime with both ids — or
+ * neither (legacy/user entries) — are left alone.
+ */
+router.post('/prune', async (req, res) => {
+  try {
+    const { pruneNonCommon } = require('../services/commonContentService');
+    const dryRun = req.query.dry === 'true' || !req.body || !req.body.confirm;
+    const stats = await pruneNonCommon({ dryRun, force: true });
+    return res.json({
+      success: true,
+      dryRun,
+      message: dryRun
+        ? 'Dry-run — nothing deleted. Send { "confirm": true } to actually prune.'
+        : `Pruned ${stats.dfOnly + stats.dwOnly} anime + ${stats.episodes} episodes.`,
+      stats,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ── POST /api/sync/fix-servers ────────────────────────────────────────────────
+/**
+ * Remove dead Dailymotion sources (deleted uploads that render
+ * "This video cannot be played on this site") from every episode.
+ *
+ *   POST /api/sync/fix-servers            → dry-run preview
+ *   POST /api/sync/fix-servers            body { confirm: true } → apply
+ *
+ * The Dailymotion liveness check is cached per process, so repeated calls are
+ * cheap. The next DonghuaFun sync will re-verify + re-attach only LIVE ids.
+ */
+router.post('/fix-servers', async (req, res) => {
+  try {
+    const Episode = require('../models/Episode');
+    const { isDmAlive } = require('../services/donghuafunService');
+
+    const apply = req.body && req.body.confirm === true;
+    const eps = await Episode.find({ sources: { $elemMatch: { type: 'dailymotion' } } })
+      .select('sources animeId episodeNumber')
+      .lean();
+
+    const deadById = new Map(); // videoId → dead?
+    let deadCount = 0;
+    const affected = [];
+
+    for (const ep of eps) {
+      const dmSources = (ep.sources || []).filter((s) => s.type === 'dailymotion');
+      for (const s of dmSources) {
+        const id = String(s.videoId);
+        if (!deadById.has(id)) {
+          const alive = await isDmAlive(id);
+          deadById.set(id, !alive);
+        }
+        if (deadById.get(id)) {
+          deadCount++;
+          affected.push({ epId: ep._id, videoId: id });
+        }
+      }
+    }
+
+    let pulled = 0;
+    if (apply && affected.length) {
+      // group by episode id for efficient $pull
+      const byEp = {};
+      affected.forEach((a) => { (byEp[a.epId] = byEp[a.epId] || []).push(a.videoId); });
+      for (const [epId, videoIds] of Object.entries(byEp)) {
+        await Episode.updateOne({ _id: epId }, { $pull: { sources: { videoId: { $in: videoIds } } } });
+        pulled += videoIds.length;
+      }
+    }
+
+    return res.json({
+      success  : true,
+      dryRun   : !apply,
+      deadSourcesFound: deadCount,
+      episodesAffected: affected.length ? new Set(affected.map((a) => String(a.epId))).size : 0,
+      pulled,
+      message  : apply
+        ? `Removed ${pulled} dead Dailymotion source(s).`
+        : `Dry-run — found ${deadCount} dead source(s) on ${affected.length ? new Set(affected.map((a) => String(a.epId))).size : 0} episode(s). Send { "confirm": true } to remove.`,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // ── POST /api/sync/parse-title ────────────────────────────────────────────────
 /**
  * Test the hybrid AI+Regex title parser.

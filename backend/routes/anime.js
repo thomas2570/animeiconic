@@ -65,6 +65,104 @@ router.get('/', async (req, res) => {
   }
 });
 
+const DONGHUAFUN_SCHEDULE = {
+  "Monday": [
+    "Renegade Immortal",
+    "Swallowed star",
+    "Lingwu Continent",
+    "The Eternal Supreme : Li Yunxiao",
+    "To Be Winner",
+    "Under the Gate",
+    "Delta: Creator Player"
+  ],
+  "Tuesday": [
+    "Spirit Realm Walker",
+    "Gu An",
+    "A Will Eternal Season 4",
+    "Aliens Among Immortals",
+    "Ascendants of the Nine Suns",
+    "Swallowed star"
+  ],
+  "Wednesday": [
+    "Big Brother",
+    "A Will Eternal Season 4",
+    "The Supreme Dantian",
+    "Slay the Gods Season 2",
+    "Raised by Demons: Panda Li",
+    "Shrouding the Heavens",
+    "Peerless battle spirit"
+  ],
+  "Thursday": [
+    "Jade Dynasty Season 4",
+    "Oriental Martial Academy",
+    "Against the Gods",
+    "My Tomb Can Nourish Cultivation",
+    "Ever Night",
+    "Alchemy Supreme",
+    "Big Brother",
+    "Peerless battle spirit"
+  ],
+  "Friday": [
+    "Soul Land 2 The Peerless Tang Clan",
+    "The Great Ruler",
+    "The Great Ruler: Chibi Version",
+    "The Demon hunter",
+    "Lingwu Continent",
+    "Perfect World",
+    "Stay Low Profile, Sect Chief",
+    "Divine Love 2"
+  ],
+  "Saturday": [
+    "Battle Through the Heavens Season 5",
+    "A Good Day to Ascend",
+    "A Mortal's Journey to Immortality",
+    "Beyond Time’s Gaze",
+    "The Eternal Supreme : Li Yunxiao",
+    "Soul Land 2 The Peerless Tang Clan"
+  ],
+  "Sunday": [
+    "Renegade Immortal",
+    "Golden Curse",
+    "Tales of Herding Gods",
+    "Urban Miracle Doctor",
+    "Primeval Overlord",
+    "In Search of Gods",
+    "Memory Management Bureau"
+  ]
+};
+
+// @route   GET /api/anime/schedule
+// @desc    Get weekly release schedule (Day-wise donghua releases)
+router.get('/schedule', async (req, res) => {
+  try {
+    const Episode = require('../models/Episode');
+    const result = {};
+
+    for (const [day, titles] of Object.entries(DONGHUAFUN_SCHEDULE)) {
+      result[day] = [];
+      for (const title of titles) {
+        const anime = await Anime.findOne({ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') })
+          .select('title slug poster banner status releaseYear rating genres')
+          .lean();
+        if (anime) {
+          const latestEp = await Episode.findOne({ animeId: anime._id })
+            .sort({ episodeNumber: -1 })
+            .select('episodeNumber _id createdAt updatedAt')
+            .lean();
+          result[day].push({
+            anime,
+            latestEpisode: latestEp || null,
+          });
+        }
+      }
+    }
+
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // @route   GET /api/anime/:slug
 // @desc    Get single anime by slug
 router.get('/:slug', async (req, res) => {

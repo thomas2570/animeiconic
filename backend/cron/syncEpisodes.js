@@ -18,6 +18,7 @@ const { syncVideos } = require('../services/dailymotionService');
 const { syncRumbleSources } = require('../services/rumbleService');
 const { syncDonghuaStream } = require('../services/donghuastreamService');
 const { syncDonghuaFun } = require('../services/donghuafunService');
+const { syncDonghuaWorld } = require('../services/donghuaworldService');
 
 // Cron schedule: every 15 minutes (polling more often risks Dailymotion rate limits)
 const CRON_SCHEDULE = '*/15 * * * *';
@@ -76,31 +77,80 @@ const setupSyncCron = () => {
 
   console.log(`[Cron] ✅ Dailymotion Auto-Sync scheduled — runs every 15 minutes (${CRON_SCHEDULE})`);
 
-  if (process.env.DONGHUAFUN_ENABLED === 'true') {
-    const runDonghuaFunSync = () => {
-      console.log(`\n[Cron] 🕐 Triggered DonghuaFun scheduled sync at ${new Date().toLocaleString()}`);
-      syncDonghuaFun({ maxAnime: Infinity }).catch((err) =>
-        console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
-      );
+  if (process.env.DONGHUAFUN_ENABLED === 'true' && process.env.DONGHUAWORLD_ENABLED === 'true') {
+    const runUnifiedSync = async () => {
+      console.log(`\n[Cron] 🕐 Triggered Unified Sync at ${new Date().toLocaleString()}`);
+      try {
+        await syncDonghuaFun({ maxAnime: Infinity });
+        await syncDonghuaWorld({ maxAnime: Infinity });
+      } catch (err) {
+        console.error('[Cron] ❌ Unhandled error in unified sync:', err.message);
+      }
     };
 
-    // 10:00 AM
-    cron.schedule('0 10 * * *', runDonghuaFunSync);
-    // 5:15 PM (17:15)
-    cron.schedule('15 17 * * *', runDonghuaFunSync);
+    cron.schedule('30 9 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('0 12 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('30 17 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
 
-    console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 10:00 AM and 5:15 PM`);
+    console.log(`[Cron] ✅ Unified Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+  } else {
+    if (process.env.DONGHUAFUN_ENABLED === 'true') {
+      const runDonghuaFunSync = () => {
+        console.log(`\n[Cron] 🕐 Triggered DonghuaFun scheduled sync at ${new Date().toLocaleString()}`);
+        syncDonghuaFun({ maxAnime: Infinity }).catch((err) =>
+          console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
+        );
+      };
+      cron.schedule('30 9 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('0 12 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('30 17 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+    }
+
+    if (process.env.DONGHUAWORLD_ENABLED === 'true') {
+      const runDonghuaWorldSync = () => {
+        console.log(`\n[Cron] 🕐 Triggered DonghuaWorld scheduled sync at ${new Date().toLocaleString()}`);
+        syncDonghuaWorld({ maxAnime: Infinity })
+          .catch((err) =>
+            console.error('[Cron] ❌ Unhandled error in DonghuaWorld sync:', err.message)
+          );
+      };
+      cron.schedule('30 9 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('0 12 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('30 17 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaWorld Auto-Sync scheduled — runs at 9:30 AM, 12:00 PM, and 5:30 PM`);
+    }
   }
+
 
   // ── Run an immediate sync at server startup ──────────────────────────────
   console.log('[Cron] 🚀 Running initial sync on startup...');
   safeSync();
 
-  if (process.env.DONGHUAFUN_ENABLED === 'true') {
-    console.log('[Cron] 🚀 Running initial DonghuaFun sync on startup...');
-    syncDonghuaFun({ maxAnime: Infinity }).catch((err) =>
-      console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
-    );
+  if (process.env.DONGHUAFUN_ENABLED === 'true' && process.env.DONGHUAWORLD_ENABLED === 'true') {
+    console.log('[Cron] 🚀 Running initial Unified sync on startup...');
+    (async () => {
+      try {
+        await syncDonghuaFun({ maxAnime: Infinity });
+        await syncDonghuaWorld({ maxAnime: Infinity });
+      } catch (err) {
+        console.error('[Cron] ❌ Unhandled error in initial unified sync:', err.message);
+      }
+    })();
+  } else {
+    if (process.env.DONGHUAFUN_ENABLED === 'true') {
+      console.log('[Cron] 🚀 Running initial DonghuaFun sync on startup...');
+      syncDonghuaFun({ maxAnime: Infinity }).catch((err) =>
+        console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
+      );
+    }
+
+    if (process.env.DONGHUAWORLD_ENABLED === 'true') {
+      console.log('[Cron] 🚀 Running initial DonghuaWorld sync on startup...');
+      syncDonghuaWorld({ maxAnime: Infinity }).catch((err) =>
+        console.error('[Cron] ❌ Unhandled error in DonghuaWorld sync:', err.message)
+      );
+    }
   }
 };
 

@@ -8,8 +8,10 @@ export default function HistoryPage() {
   const [history, setHistory] = useState<any[]>([]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("watch_history");
-    if (stored) setHistory(JSON.parse(stored));
+    try {
+      const stored = localStorage.getItem("watch_history");
+      if (stored) setHistory(JSON.parse(stored));
+    } catch {}
   }, []);
 
   const clearHistory = () => {
@@ -20,59 +22,97 @@ export default function HistoryPage() {
   };
 
   const removeItem = (episodeId: string) => {
-    const updated = history.filter(h => h.episodeId !== episodeId);
+    const updated = history.filter((h) => h.episodeId !== episodeId);
     setHistory(updated);
     localStorage.setItem("watch_history", JSON.stringify(updated));
   };
 
   return (
-    <div className="min-h-screen pt-28 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto flex flex-col gap-8">
-      <div className="flex items-center justify-between">
+    <div className="min-h-screen py-4 sm:py-6 pb-20 px-3 sm:px-6 md:px-8 max-w-[1400px] mx-auto flex flex-col gap-5 sm:gap-8">
+      <div className="flex items-center justify-between pb-3 border-b border-white/5">
         <div>
-          <h1 className="text-3xl font-black tracking-tighter text-white uppercase border-l-4 border-red-600 pl-4">Watch History</h1>
-          <p className="text-gray-400 text-sm pl-5 mt-1">{history.length} episodes watched</p>
+          <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white uppercase border-l-3 border-[#00cc4c] pl-3">
+            Watch History
+          </h1>
+          <p className="text-gray-400 text-xs pl-3 mt-0.5">{history.length} episodes watched</p>
         </div>
         {history.length > 0 && (
-          <button onClick={clearHistory} className="flex items-center gap-2 text-sm text-gray-400 hover:text-red-500 transition-colors bg-white/5 border border-white/10 px-4 py-2 rounded-xl">
-            <Trash2 size={16} /> Clear All
+          <button
+            onClick={clearHistory}
+            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl cursor-pointer"
+          >
+            <Trash2 size={13} /> Clear All
           </button>
         )}
       </div>
 
       {history.length === 0 ? (
-        <div className="py-20 text-center flex flex-col items-center gap-6">
-          <Clock size={64} className="text-gray-700" />
+        <div className="py-16 text-center flex flex-col items-center gap-4">
+          <Clock size={48} className="text-gray-700" />
           <div>
-            <p className="text-xl font-bold text-gray-400">No watch history yet</p>
-            <p className="text-gray-600 text-sm mt-2">Episodes you watch will automatically appear here.</p>
+            <p className="text-base sm:text-lg font-bold text-gray-400">No watch history yet</p>
+            <p className="text-gray-600 text-xs mt-1">Episodes you watch will automatically appear here.</p>
           </div>
-          <Link href="/" className="bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-xl font-bold transition-all">
-            Browse Anime
+          <Link
+            href="/"
+            className="bg-[#00cc4c] text-black px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all"
+          >
+            Browse Donghua
           </Link>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5 sm:gap-3.5">
           {history.slice().reverse().map((item) => (
-            <div key={item.episodeId} className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-4 flex items-center gap-4 group hover:border-white/20 transition-all">
-              <div className="w-32 aspect-video relative rounded-xl overflow-hidden flex-shrink-0 bg-white/5">
-                <Image src={item.thumbnail || "https://images.unsplash.com/photo-1541562232579-512a21360020?q=80&w=400"} alt={item.title} fill className="object-cover" />
-                <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Play className="fill-white text-white" size={24} />
+            <div
+              key={item.episodeId}
+              className="bg-[#16181f] border border-white/5 rounded-xl p-2.5 sm:p-3.5 flex items-center gap-3 group hover:border-[#00cc4c]/40 transition-all"
+            >
+              <Link
+                href={`/watch/${item.episodeId}`}
+                className="w-24 sm:w-32 aspect-video relative rounded-lg overflow-hidden flex-shrink-0 bg-black"
+              >
+                <Image
+                  src={item.thumbnail || "https://images.unsplash.com/photo-1541562232579-512a21360020?q=80&w=400"}
+                  alt={item.title || "Episode"}
+                  fill
+                  className="object-cover group-hover:scale-108 transition-transform duration-300"
+                  unoptimized
+                />
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Play className="fill-white text-white" size={18} />
+                </div>
+              </Link>
+              
+              <div className="flex flex-col min-w-0 flex-1 gap-0.5">
+                <Link
+                  href={`/watch/${item.episodeId}`}
+                  className="font-bold text-xs sm:text-sm text-gray-200 group-hover:text-[#00cc4c] transition-colors truncate"
+                >
+                  {item.animeName || item.title}
+                </Link>
+                <div className="flex items-center gap-2 text-[10px] text-gray-500 font-semibold">
+                  <span className="text-[#00cc4c]">EP {item.episodeNumber}</span>
+                  <span>•</span>
+                  <span>
+                    {item.watchedAt ? new Date(item.watchedAt).toLocaleDateString() : "Recently"}
+                  </span>
                 </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-red-500 font-bold uppercase">{item.animeName}</p>
-                <h3 className="font-bold text-white truncate">{item.title || `Episode ${item.episodeNumber}`}</h3>
-                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                  <Clock size={12} /> {new Date(item.watchedAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <Link href={`/watch/${item.episodeId}`} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition-all">
-                  Resume
+
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/watch/${item.episodeId}`}
+                  className="bg-[#00cc4c] hover:bg-[#00b040] text-black font-black text-[11px] px-3 py-1.5 rounded-lg uppercase tracking-wider flex items-center gap-1 shadow-sm"
+                >
+                  <Play size={11} className="fill-black" />
+                  <span className="hidden sm:inline">Resume</span>
                 </Link>
-                <button onClick={() => removeItem(item.episodeId)} className="p-2 text-gray-500 hover:text-red-500 transition-colors">
-                  <Trash2 size={16} />
+                <button
+                  onClick={() => removeItem(item.episodeId)}
+                  className="p-1.5 text-gray-500 hover:text-red-400 transition-colors cursor-pointer"
+                  title="Remove from history"
+                >
+                  <Trash2 size={14} />
                 </button>
               </div>
             </div>

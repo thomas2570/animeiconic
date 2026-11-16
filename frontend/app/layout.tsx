@@ -8,7 +8,7 @@ import ImageFallback from "@/components/ImageFallback";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Donghua Fun - Watch Donghua Online Free",
+  title: "Anime Iconic - Watch Donghua Online Free",
   description: "Watch donghua anime online free with English episode guides, rankings, and release updates. No files stored on this server — all videos embedded from the internet.",
   referrer: "no-referrer",
 };
@@ -23,7 +23,7 @@ export default function RootLayout({
       <body className={`${inter.className} bg-black min-h-screen text-white antialiased flex flex-col`}>
         <Navbar />
         <ImageFallback />
-        <main className="pt-20 flex-1">
+        <main className="pt-20 flex-1 pb-16 md:pb-0">
           {children}
         </main>
         <Footer />

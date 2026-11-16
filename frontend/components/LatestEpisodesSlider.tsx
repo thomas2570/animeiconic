@@ -149,8 +149,14 @@ export default function LatestEpisodesSlider() {
     anime?.poster ||
     "https://images.unsplash.com/photo-1578632738981-4330c00ce522?auto=format&fit=crop&q=80&w=1200";
 
-  const embedUrl = episode.videoId
-    ? `https://www.dailymotion.com/embed/video/${episode.videoId}`
+  let cleanVideoId = episode.videoId;
+  if (cleanVideoId && /^https?:\/\//i.test(cleanVideoId)) {
+    const match = cleanVideoId.match(/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/)([a-zA-Z0-9]+)/i);
+    if (match && match[1]) cleanVideoId = match[1];
+  }
+
+  const embedUrl = cleanVideoId
+    ? `https://www.dailymotion.com/embed/video/${cleanVideoId}`
     : null;
 
   const watchUrl = anime?.slug
@@ -324,7 +330,7 @@ export default function LatestEpisodesSlider() {
 
               {embedUrl && (
                 <a
-                  href={`https://www.dailymotion.com/video/${episode.videoId}`}
+                  href={`https://www.dailymotion.com/video/${cleanVideoId}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-bold px-6 py-2.5 rounded-lg transition-all text-sm border border-white/10 hover:border-white/30"

@@ -8,12 +8,14 @@ export default function BookmarksPage() {
   const [bookmarks, setBookmarks] = useState<any[]>([]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("bookmarks");
-    if (stored) setBookmarks(JSON.parse(stored));
+    try {
+      const stored = localStorage.getItem("bookmarks");
+      if (stored) setBookmarks(JSON.parse(stored));
+    } catch {}
   }, []);
 
   const removeBookmark = (animeId: string) => {
-    const updated = bookmarks.filter(b => b._id !== animeId);
+    const updated = bookmarks.filter((b) => b._id !== animeId);
     setBookmarks(updated);
     localStorage.setItem("bookmarks", JSON.stringify(updated));
   };
@@ -26,49 +28,68 @@ export default function BookmarksPage() {
   };
 
   return (
-    <div className="min-h-screen pt-28 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto flex flex-col gap-8">
-      <div className="flex items-center justify-between">
+    <div className="min-h-screen py-4 sm:py-6 pb-20 px-3 sm:px-6 md:px-8 max-w-[1400px] mx-auto flex flex-col gap-5 sm:gap-8">
+      <div className="flex items-center justify-between pb-3 border-b border-white/5">
         <div>
-          <h1 className="text-3xl font-black tracking-tighter text-white uppercase border-l-4 border-red-600 pl-4">Bookmarks</h1>
-          <p className="text-gray-400 text-sm pl-5 mt-1">{bookmarks.length} saved titles</p>
+          <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white uppercase border-l-3 border-[#00cc4c] pl-3">
+            Bookmarks
+          </h1>
+          <p className="text-gray-400 text-xs pl-3 mt-0.5">{bookmarks.length} saved titles</p>
         </div>
         {bookmarks.length > 0 && (
-          <button onClick={clearAll} className="flex items-center gap-2 text-sm text-gray-400 hover:text-red-500 transition-colors bg-white/5 border border-white/10 px-4 py-2 rounded-xl">
-            <Trash2 size={16} /> Clear All
+          <button
+            onClick={clearAll}
+            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl cursor-pointer"
+          >
+            <Trash2 size={13} /> Clear All
           </button>
         )}
       </div>
 
       {bookmarks.length === 0 ? (
-        <div className="py-20 text-center flex flex-col items-center gap-6">
-          <BookmarkX size={64} className="text-gray-700" />
+        <div className="py-16 text-center flex flex-col items-center gap-4">
+          <BookmarkX size={48} className="text-gray-700" />
           <div>
-            <p className="text-xl font-bold text-gray-400">No bookmarks yet</p>
-            <p className="text-gray-600 text-sm mt-2">Click the bookmark icon on any anime to save it here.</p>
+            <p className="text-base sm:text-lg font-bold text-gray-400">No bookmarks yet</p>
+            <p className="text-gray-600 text-xs mt-1">Click the bookmark icon on any anime to save it here.</p>
           </div>
-          <Link href="/" className="bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-xl font-bold transition-all">
+          <Link
+            href="/"
+            className="bg-[#00cc4c] text-black px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all"
+          >
             Browse Anime
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5 md:gap-5">
           {bookmarks.map((anime) => (
-            <div key={anime._id} className="group flex flex-col gap-2">
-              <div className="aspect-[2/3] relative rounded-xl overflow-hidden bg-white/5 border border-white/5">
-                <Image src={anime.poster || "https://images.unsplash.com/photo-1541562232579-512a21360020?q=80&w=400"} alt={anime.title} fill className="object-cover group-hover:scale-110 transition-transform duration-500" unoptimized />
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-3 p-4">
-                  <Link href={`/anime/${anime.slug}`} className="bg-red-600 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 hover:bg-red-700 w-full justify-center">
-                    <Play size={12} className="fill-white" /> Watch
+            <div key={anime._id} className="group flex flex-col gap-1.5">
+              <div className="aspect-[2/3] relative rounded-xl overflow-hidden bg-[#1e2027] border border-white/10">
+                <Image
+                  src={anime.poster || "https://images.unsplash.com/photo-1541562232579-512a21360020?q=80&w=400"}
+                  alt={anime.title}
+                  fill
+                  className="object-cover group-hover:scale-108 transition-transform duration-500"
+                  unoptimized
+                />
+                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-3">
+                  <Link
+                    href={`/anime/${anime.slug}`}
+                    className="bg-[#00cc4c] text-black text-[11px] font-black px-3 py-1.5 rounded-lg flex items-center gap-1 hover:bg-[#00b040] w-full justify-center uppercase tracking-wider"
+                  >
+                    <Play size={12} className="fill-black" /> View
                   </Link>
-                  <button onClick={() => removeBookmark(anime._id)} className="bg-white/10 text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 hover:bg-white/20 w-full justify-center">
-                    <Bookmark size={12} /> Remove
+                  <button
+                    onClick={() => removeBookmark(anime._id)}
+                    className="text-[10px] text-red-400 hover:text-red-300 font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 size={11} /> Remove
                   </button>
                 </div>
-                <div className="absolute top-2 left-2 bg-red-600 text-[10px] font-black px-1.5 py-0.5 rounded uppercase">
-                  {anime.status}
-                </div>
               </div>
-              <h3 className="font-bold text-xs text-gray-300 group-hover:text-white transition-colors line-clamp-2">{anime.title}</h3>
+              <h3 className="font-bold text-xs truncate text-gray-200 group-hover:text-[#00cc4c] transition-colors">
+                {anime.title}
+              </h3>
             </div>
           ))}
         </div>

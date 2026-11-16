@@ -32,17 +32,15 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
 
 if (!MONGO_URI) {
-  console.error('❌  MONGODB_URI is not set in .env — exiting.');
-  process.exit(1);
+  console.error('❌  MONGODB_URI is not set in environment variables.');
+} else if (mongoose.connection.readyState === 0) {
+  mongoose
+    .connect(MONGO_URI)
+    .then(() => console.log('✅  MongoDB Connected'))
+    .catch((err) => {
+      console.error('❌  MongoDB Connection Error:', err.message);
+    });
 }
-
-mongoose
-  .connect(MONGO_URI)
-  .then(() => console.log('✅  MongoDB Connected'))
-  .catch((err) => {
-    console.error('❌  MongoDB Connection Error:', err.message);
-    process.exit(1);
-  });
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth',     require('./routes/auth'));
@@ -75,16 +73,20 @@ app.use((err, req, res, next) => {
 });
 
 // ── Start Server ──────────────────────────────────────────────────────────────
-const PORT = process.env.PORT || 5000;
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`\n${'═'.repeat(50)}`);
-  console.log(`🚀  3D Donghua Backend running on port ${PORT}`);
-  console.log(`    Environment : ${process.env.NODE_ENV || 'development'}`);
-  console.log(`    Health      : http://localhost:${PORT}/api/health`);
-  console.log(`    Manual Sync : POST http://localhost:${PORT}/api/sync`);
-  console.log(`${'═'.repeat(50)}\n`);
+  app.listen(PORT, () => {
+    console.log(`\n${'═'.repeat(50)}`);
+    console.log(`🚀  3D Donghua Backend running on port ${PORT}`);
+    console.log(`    Environment : ${process.env.NODE_ENV || 'development'}`);
+    console.log(`    Health      : http://localhost:${PORT}/api/health`);
+    console.log(`    Manual Sync : POST http://localhost:${PORT}/api/sync`);
+    console.log(`${'═'.repeat(50)}\n`);
 
-  // Launch Dailymotion auto-sync cron (runs immediately + every 15 min)
-  setupSyncCron();
-});
+    // Launch Dailymotion auto-sync cron in local/standalone mode
+    setupSyncCron();
+  });
+}
+
+module.exports = app;

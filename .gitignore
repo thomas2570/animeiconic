@@ -16,6 +16,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
+backend/*.log
+backend/scratch/
+scratch/
 
 # Environment files - VERY IMPORTANT to keep private credentials private
 .env

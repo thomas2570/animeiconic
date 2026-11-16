@@ -1,9 +1,7 @@
 const axios = require('axios');
 const Anime = require('../models/Anime');
 const Episode = require('../models/Episode');
-const scraperUtil = require('../utils/scraper');
 
-const TARGET_URL = 'https://luciferdonghua.in/';
 
 /**
  * automationService
@@ -14,9 +12,6 @@ const automationService = {
     try {
       console.log(`[Automation] Sync started at ${new Date().toLocaleString()}`);
       
-      // 1. Scrape latest episodes from target web source
-      const scrapedEpisodes = await scraperUtil.scrapeLatestEpisodes(TARGET_URL);
-      
       // 2. Fetch latest videos from Dailymotion Channel
       const dailymotionEpisodes = await automationService.fetchDailymotionVideos();
       
@@ -24,7 +19,7 @@ const automationService = {
       const mockEpisodes = await automationService.getMockEpisodes();
       
       // Merge all sources
-      const allNewEpisodes = [...scrapedEpisodes, ...dailymotionEpisodes, ...mockEpisodes];
+      const allNewEpisodes = [...dailymotionEpisodes, ...mockEpisodes];
       
       let addedCount = 0;
 

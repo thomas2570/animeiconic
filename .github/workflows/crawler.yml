@@ -1,0 +1,52 @@
+name: Donghua Auto Crawler
+
+on:
+  schedule:
+    # 04:00 UTC = 09:30 AM IST
+    - cron: '0 4 * * *'
+    # 06:30 UTC = 12:00 PM IST
+    - cron: '30 6 * * *'
+    # 12:00 UTC = 05:30 PM IST
+    - cron: '0 12 * * *'
+  workflow_dispatch: # Allows you to click 'Run workflow' manually from GitHub anytime!
+
+concurrency:
+  group: donghua-crawler
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: |
+          cd backend
+          npm ci
+
+      - name: Run Crawler & Sync to Database
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          DONGHUAFUN_ENABLED: 'true'
+          DONGHUAWORLD_ENABLED: 'true'
+          DM_CHANNEL: ${{ secrets.DM_CHANNEL }}
+          DM_CLIENT_ID: ${{ secrets.DM_CLIENT_ID }}
+          DM_CLIENT_SECRET: ${{ secrets.DM_CLIENT_SECRET }}
+          DM_USERNAME: ${{ secrets.DM_USERNAME }}
+          DM_PASSWORD: ${{ secrets.DM_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cd backend
+          node scripts/runUnifiedSync.js

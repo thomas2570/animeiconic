@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Play, ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { Play, ChevronLeft, ChevronRight, Zap, Info } from "lucide-react";
 import api from "@/lib/api";
 
 interface HeroSlide {
@@ -86,7 +86,7 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [heroSlides.length, isPaused, goNext]);
 
-  if (heroLoading) return <div className="h-[70vh] bg-black animate-pulse" />;
+  if (heroLoading) return <div className="h-[48vh] sm:h-[60vh] md:h-[70vh] bg-black animate-pulse" />;
   if (heroSlides.length === 0) return null;
 
   const current = heroSlides[heroIndex];
@@ -94,66 +94,82 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
 
   return (
     <section
-      className="relative h-[80vh] w-full overflow-hidden"
+      className="relative h-[48vh] sm:h-[58vh] md:h-[72vh] w-full overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      {/* Background */}
+      {/* Background Image & Overlays */}
       <div className={`absolute inset-0 transition-opacity duration-500 ${transitioning ? "opacity-0" : "opacity-100"}`}>
         <Image
           src={heroBg || ""}
           alt={current.anime.title}
           fill
-          className="object-cover brightness-[0.6]"
+          className="object-cover brightness-[0.55]"
           priority
           unoptimized
           sizes="100vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/40 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#111319] via-black/20 to-transparent" />
       </div>
 
       {/* Content */}
-      <div className={`relative h-full flex flex-col justify-center px-6 md:px-16 max-w-7xl mx-auto gap-5 transition-all duration-400 ${transitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"}`}>
-        <div className="flex items-center gap-2">
-          <Zap size={14} className="text-red-600 fill-red-600" />
-          <span className="text-red-600 font-black tracking-widest text-[10px] uppercase">New Arrival</span>
+      <div className={`relative h-full flex flex-col justify-center px-4 sm:px-8 md:px-16 max-w-7xl mx-auto gap-2.5 sm:gap-4 transition-all duration-400 ${transitioning ? "opacity-0 translate-y-3" : "opacity-100 translate-y-0"}`}>
+        <div className="flex items-center gap-1.5">
+          <Zap size={12} className="text-red-500 fill-red-500" />
+          <span className="text-red-500 font-black tracking-widest text-[9px] sm:text-[10px] uppercase">New Arrival</span>
         </div>
         
-        <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-white max-w-3xl leading-[0.9] uppercase">
+        <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tighter text-white max-w-2xl leading-[1.05] uppercase">
           {current.anime.title}
         </h1>
 
-        <div className="flex items-center gap-4 text-sm font-black uppercase tracking-widest text-gray-400">
-          <span className="bg-red-600 text-white px-2 py-0.5 rounded italic">EP {current.episode.episodeNumber}</span>
+        <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-gray-400">
+          <span className="bg-red-600 text-white px-2 py-0.5 rounded text-[10px] sm:text-xs font-black">
+            EP {current.episode.episodeNumber}
+          </span>
           <span>{current.anime.releaseYear}</span>
-          <span className="text-red-600">{current.anime.status}</span>
+          <span>•</span>
+          <span className="text-[#00cc4c]">{current.anime.status}</span>
         </div>
 
-        <p className="max-w-xl text-gray-300 text-sm md:text-base leading-relaxed line-clamp-3 font-medium">
+        <p className="max-w-lg text-gray-300 text-xs sm:text-sm leading-relaxed line-clamp-2 sm:line-clamp-3 font-medium">
           {current.anime.description}
         </p>
 
-        <div className="flex items-center gap-4 pt-4">
+        {/* Compact, touch-friendly buttons */}
+        <div className="flex items-center gap-2.5 sm:gap-3 pt-2 sm:pt-3">
           <Link
             href={`/watch/${current.episode._id}`}
-            className="bg-white text-black px-10 py-4 rounded-xl font-black flex items-center gap-3 hover:bg-red-600 hover:text-white transition-all transform hover:scale-105 uppercase tracking-widest"
+            className="bg-[#00cc4c] hover:bg-[#00b040] text-black px-4 py-2 sm:px-6 sm:py-3 rounded-xl font-black flex items-center gap-2 transition-all transform hover:scale-105 active:scale-95 uppercase tracking-wider text-xs sm:text-sm shadow-lg shadow-[#00cc4c]/20 cursor-pointer"
           >
-            <Play size={20} className="fill-current" /> Watch Now
+            <Play size={14} className="fill-black" /> Watch Now
           </Link>
           <Link
             href={`/anime/${current.anime.slug}`}
-            className="bg-white/10 backdrop-blur-md text-white border border-white/20 px-10 py-4 rounded-xl font-black hover:bg-white/20 transition-all uppercase tracking-widest"
+            className="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/20 px-3.5 py-2 sm:px-5 sm:py-3 rounded-xl font-bold flex items-center gap-1.5 transition-all active:scale-95 uppercase tracking-wider text-xs sm:text-sm cursor-pointer"
           >
-            Details
+            <Info size={14} /> Details
           </Link>
         </div>
       </div>
 
-      {/* Controls */}
-      <div className="absolute bottom-10 right-10 flex items-center gap-4 z-20">
-        <button onClick={goPrev} className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-red-600 transition-all"><ChevronLeft /></button>
-        <button onClick={goNext} className="w-12 h-12 rounded-full border border-white/20 flex items-center justify-center hover:bg-red-600 transition-all"><ChevronRight /></button>
+      {/* Navigation Arrows */}
+      <div className="absolute bottom-3 right-3 sm:bottom-6 sm:right-6 flex items-center gap-2 z-20">
+        <button
+          onClick={goPrev}
+          aria-label="Previous slide"
+          className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-black/60 border border-white/20 flex items-center justify-center hover:bg-[#00cc4c] hover:text-black hover:border-[#00cc4c] transition-all cursor-pointer"
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <button
+          onClick={goNext}
+          aria-label="Next slide"
+          className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-black/60 border border-white/20 flex items-center justify-center hover:bg-[#00cc4c] hover:text-black hover:border-[#00cc4c] transition-all cursor-pointer"
+        >
+          <ChevronRight size={16} />
+        </button>
       </div>
 
       {/* Progress Bar */}
@@ -161,7 +177,7 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
         <div className="absolute top-0 left-0 right-0 h-1 bg-white/10 z-30">
           <div
             key={heroIndex}
-            className="h-full bg-red-600"
+            className="h-full bg-[#00cc4c]"
             style={{ animation: `heroProgress ${SLIDE_INTERVAL}ms linear forwards` }}
           />
         </div>

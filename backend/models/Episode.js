@@ -119,7 +119,7 @@ episodeSchema.index({ animeId: 1, episodeNumber: 1 }, { unique: true });
 // ── Virtual: Dailymotion embed URL ───────────────────────────────────────────
 episodeSchema.virtual('embedUrl').get(function () {
   return this.videoId
-    ? `https://www.dailymotion.com/embed/video/${this.videoId}`
+    ? `https://geo.dailymotion.com/player/x1l1ry.html?video=${this.videoId}`
     : null;
 });
 

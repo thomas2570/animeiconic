@@ -2,16 +2,40 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Edit, Trash2, Video, Database, RefreshCw, Loader2, Image as ImageIcon } from "lucide-react";
+import { Plus, Search, Edit, Trash2, Video, Database, RefreshCw, Loader2, Image as ImageIcon, Globe, ShieldAlert, Activity } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+const SyncButton = ({ action, label, onClick, variant = "default", icon, busy }: {
+  action: string; label: string; onClick: () => void;
+  variant?: "default" | "amber" | "danger";
+  icon?: React.ReactNode; busy: string | null;
+}) => (
+  <button
+    onClick={onClick}
+    disabled={busy !== null}
+    className={cn(
+      "flex items-center justify-center gap-2 text-xs font-bold px-4 py-2.5 rounded-lg transition-all disabled:opacity-60 disabled:cursor-not-allowed",
+      variant === "danger"
+        ? "bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20"
+        : variant === "amber"
+          ? "bg-amber-500 hover:bg-amber-400 text-black shadow-lg shadow-amber-500/20"
+          : "bg-white/5 hover:bg-white/10 text-white border border-white/10 hover:border-white/20"
+    )}
+  >
+    {busy === action ? <Loader2 size={14} className="animate-spin" /> : icon}
+    {label}
+  </button>
+);
 
 export default function AdminDashboard() {
   const [animeList, setAnimeList] = useState<any[]>([]);
   const [episodeList, setEpisodeList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'anime' | 'episodes'>('anime');
-  const [syncing, setSyncing] = useState(false);
+  const [syncing, setSyncing] = useState<string | null>(null); // key of the action currently running
+  const [coverage, setCoverage] = useState<any>(null);
+  const [coverageLoading, setCoverageLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
   const router = useRouter();
@@ -24,18 +48,99 @@ export default function AdminDashboard() {
     if (activeTab === 'episodes') fetchEpisodes();
   }, [activeTab]);
 
-  const handleSync = async () => {
-    setSyncing(true);
+  // ── Sync triggers ─────────────────────────────────────────────────────────
+
+  const runSync = async (key: string, label: string, path: string) => {
+    if (syncing) return;
+    setSyncing(key);
     try {
-      const { data } = await api.post('/sync');
-      const { added, skipped, errors } = data.result || {};
-      alert(`✅ Sync complete!\n\nAdded: ${added} new episode(s)\nSkipped: ${skipped} (already exist)\nErrors: ${errors}`);
+      const { data } = await api.post(path);
+      const s = data.stats || {};
+      const parts = [
+        s.anime !== undefined && `Anime: ${s.anime}`,
+        s.added !== undefined && `Added: ${s.added}`,
+        s.matched !== undefined && `Matched: ${s.matched}`,
+        s.skipped !== undefined && `Skipped: ${s.skipped}`,
+        s.errors !== undefined && `Errors: ${s.errors}`,
+      ].filter(Boolean);
+      alert(`✅ ${label} complete!${parts.length ? "\n\n" + parts.join("\n") : ""}`);
       await fetchAnime();
       if (activeTab === 'episodes') await fetchEpisodes();
     } catch (error: any) {
-      alert(`Sync failed: ${error.response?.data?.message || error.message}`);
+      alert(`${label} failed: ${error.response?.data?.message || error.message}`);
     } finally {
-      setSyncing(false);
+      setSyncing(null);
+    }
+  };
+
+  const handleSync = () => runSync('legacy', 'Dailymotion sync', '/sync');
+
+  const handleDonghuaFunSync = () => runSync('df', 'DonghuaFun sync', '/sync/donghuafun');
+
+  const handleDonghuaWorldSync = () => runSync('dw', 'DonghuaWorld sync', '/sync/donghuaworld');
+
+  const fetchCoverage = async () => {
+    if (syncing) return;
+    setSyncing('coverage');
+    setCoverageLoading(true);
+    try {
+      const { data } = await api.get('/sync/coverage');
+      setCoverage(data);
+    } catch (error: any) {
+      alert(`Coverage report failed: ${error.response?.data?.message || error.message}`);
+    } finally {
+      setCoverageLoading(false);
+      setSyncing(null);
+    }
+  };
+
+  // Two-step destructive ops: dry-run first, then confirm
+  const handlePrune = async () => {
+    if (syncing) return;
+    try {
+      const { data: preview } = await api.post('/sync/prune');
+      const s = preview.stats;
+      const total = (s.dfOnly || 0) + (s.dwOnly || 0);
+      const msg =
+        `Dry-run preview:\n\n` +
+        `DonghuaFun-only:  ${s.dfOnly}\n` +
+        `DonghuaWorld-only: ${s.dwOnly}\n` +
+        `Episodes to delete: ${s.episodes}\n\n` +
+        `Delete these ${total} anime (keeps only content common to BOTH sites)?`;
+      if (!confirm(msg)) return;
+      setSyncing('prune');
+      const { data } = await api.post('/sync/prune', { confirm: true });
+      alert(`✅ ${data.message}`);
+      await fetchAnime();
+      if (activeTab === 'episodes') await fetchEpisodes();
+    } catch (error: any) {
+      alert(`Prune failed: ${error.response?.data?.message || error.message}`);
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  const handleFixServers = async () => {
+    if (syncing) return;
+    try {
+      const { data: preview } = await api.post('/sync/fix-servers');
+      if (preview.deadSourcesFound === 0) {
+        alert("✅ No dead Dailymotion sources found.");
+        return;
+      }
+      const msg =
+        `Dry-run preview:\n\n` +
+        `Dead Dailymotion sources: ${preview.deadSourcesFound}\n` +
+        `Episodes affected: ${preview.episodesAffected}\n\n` +
+        `Remove them? (The next DonghuaFun sync re-verifies and only re-attaches live ids.)`;
+      if (!confirm(msg)) return;
+      setSyncing('fix-servers');
+      const { data } = await api.post('/sync/fix-servers', { confirm: true });
+      alert(`✅ ${data.message}`);
+    } catch (error: any) {
+      alert(`Fix servers failed: ${error.response?.data?.message || error.message}`);
+    } finally {
+      setSyncing(null);
     }
   };
 
@@ -137,17 +242,72 @@ export default function AdminDashboard() {
           <span className="text-gray-400 text-xs">Total Episodes</span>
           <span className="text-3xl font-black">{totalEpisodes || episodeList.length}</span>
         </div>
-        <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl col-span-2 flex items-center justify-between">
+        <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col gap-1">
+          <Activity className="text-amber-400 mb-1" size={20} />
+          <span className="text-gray-400 text-xs">2+ Server Coverage</span>
+          <span className="text-3xl font-black">
+            {coverage ? `${coverage.coveragePct}%` : "—"}
+          </span>
+          <span className="text-[11px] text-gray-500">
+            {coverage
+              ? `${coverage.hasBothDailymotionServers} eps w/ both DM servers`
+              : "Run coverage report below"}
+          </span>
+        </div>
+        <div className="bg-[#0f0f0f] border border-white/10 p-5 rounded-2xl flex flex-col justify-between gap-2">
           <div>
-            <p className="text-gray-400 text-xs mb-1">Auto-Sync Status</p>
-            <p className="text-green-500 font-bold text-sm">✅ Every 1 minute</p>
+            <p className="text-gray-400 text-xs mb-1">Auto-Sync Schedule</p>
+            <p className="text-green-500 font-bold text-sm leading-snug">✅ Every 15 min</p>
+            <p className="text-gray-500 text-[11px] leading-snug mt-1">
+              DonghuaFun 9:00 AM / 4:30 PM<br />
+              DonghuaWorld 9:30 AM / 5:00 PM (IST)
+            </p>
           </div>
-          <button onClick={handleSync} disabled={syncing}
-            className="flex items-center gap-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-all disabled:opacity-60">
-            {syncing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-            {syncing ? "Syncing..." : "Sync Now"}
+          <button onClick={handleSync} disabled={syncing !== null}
+            className="flex items-center justify-center gap-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-all disabled:opacity-60">
+            {syncing === 'legacy' ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+            {syncing === 'legacy' ? "Syncing..." : "Dailymotion Sync"}
           </button>
         </div>
+      </div>
+
+      {/* Sync & Maintenance Tools */}
+      <div className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Sync & Maintenance</h2>
+          <div className="flex flex-wrap gap-2">
+            <SyncButton action="coverage" label="Coverage Report" onClick={fetchCoverage} busy={syncing}
+              icon={coverageLoading ? <Loader2 size={14} className="animate-spin" /> : <Activity size={14} />} />
+            <SyncButton action="fix-servers" label="Fix Dead Servers" onClick={handleFixServers} busy={syncing}
+              variant="danger" icon={<ShieldAlert size={14} />} />
+            <SyncButton action="prune" label="Prune Non-Common" onClick={handlePrune} busy={syncing}
+              variant="danger" icon={<Trash2 size={14} />} />
+            <SyncButton action="dw" label="DonghuaWorld Sync" onClick={handleDonghuaWorldSync} busy={syncing}
+              variant="amber" icon={<Globe size={14} />} />
+            <SyncButton action="df" label="DonghuaFun Sync" onClick={handleDonghuaFunSync} busy={syncing}
+              icon={<RefreshCw size={14} />} />
+          </div>
+        </div>
+        {coverage && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div className="bg-white/5 rounded-lg px-3 py-2">
+              <span className="text-gray-400">Total episodes</span>
+              <div className="text-white font-black text-lg">{coverage.total}</div>
+            </div>
+            <div className="bg-white/5 rounded-lg px-3 py-2">
+              <span className="text-gray-400">No working server</span>
+              <div className="text-red-400 font-black text-lg">{coverage.byServerCount?.["0"]}</div>
+            </div>
+            <div className="bg-white/5 rounded-lg px-3 py-2">
+              <span className="text-gray-400">Single server only</span>
+              <div className="text-amber-400 font-black text-lg">{coverage.singleServerOnly}</div>
+            </div>
+            <div className="bg-white/5 rounded-lg px-3 py-2">
+              <span className="text-gray-400">Has Dailymotion World</span>
+              <div className="text-white font-black text-lg">{coverage.hasDailymotionWorld}</div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Table */}
@@ -211,7 +371,7 @@ export default function AdminDashboard() {
                   </tr>
                 ))}
                 {filteredAnime.length === 0 && (
-                  <tr><td colSpan={4} className="px-6 py-12 text-center text-gray-500">No anime found. Click "Sync Now" to import from Dailymotion.</td></tr>
+                  <tr><td colSpan={4} className="px-6 py-12 text-center text-gray-500">No anime found. Click &quot;DonghuaFun Sync&quot; or &quot;DonghuaWorld Sync&quot; above to import.</td></tr>
                 )}
               </tbody>
             </table>

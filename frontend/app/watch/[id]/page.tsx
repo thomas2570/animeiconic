@@ -3,7 +3,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
-import { Play, SkipForward, SkipBack, List, Share2, Heart } from "lucide-react";
+import {
+  Play,
+  SkipForward,
+  SkipBack,
+  List,
+  Share2,
+  Heart,
+  AlertTriangle,
+  Star,
+  Zap,
+  Tv,
+  Film,
+  Search,
+  ArrowUpDown,
+} from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +77,11 @@ export default function WatchPage() {
   const [allEpisodes, setAllEpisodes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeSource, setActiveSource] = useState(0);
+  const [epSearch, setEpSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+
+  const activeEpRef = useRef<HTMLAnchorElement>(null);
+  const episodeListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -74,7 +93,7 @@ export default function WatchPage() {
         setAnime(animeData);
 
         const { data: epList } = await api.get(`/episodes/${epData.animeId}`);
-        setAllEpisodes(epList);
+        setAllEpisodes(epList || []);
 
         // Save to watch history in localStorage
         const historyItem = {
@@ -105,59 +124,190 @@ export default function WatchPage() {
     setActiveSource(0);
   }, [episode?._id]);
 
+  // When episode changes, make sure page window is at top so video is front and center
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [id]);
+
+  // Scroll ONLY the internal episode sidebar container div, NEVER scroll the browser window!
+  useEffect(() => {
+    if (!loading && activeEpRef.current && episodeListRef.current) {
+      const timer = setTimeout(() => {
+        const container = episodeListRef.current;
+        const activeEl = activeEpRef.current;
+        if (container && activeEl) {
+          const topPos = activeEl.offsetTop - container.offsetTop;
+          container.scrollTo({
+            top: Math.max(0, topPos - container.clientHeight / 2 + activeEl.clientHeight / 2),
+            behavior: "smooth",
+          });
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [id, loading, allEpisodes.length, sortOrder]);
+
   // Build the list of video servers (multi-source support)
   const sources = useMemo<any[]>(() => {
     if (!episode) return [];
-    if (Array.isArray(episode.sources) && episode.sources.length > 0) return episode.sources;
+
+    // Helper to fix dailymotion IDs
+    const fixDailymotionId = (v: string) => {
+      if (/^https?:\/\//i.test(v)) {
+        const match = v.match(/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/|video=)([a-zA-Z0-9]+)/i);
+        if (match && match[1]) return match[1];
+      }
+      return v;
+    };
+
+    if (Array.isArray(episode.sources) && episode.sources.length > 0) {
+      return episode.sources.map((src: any) => {
+        if (src.type === "dailymotion" || /dailymotion\.com/i.test(src.videoId) || /dai\.ly/i.test(src.videoId)) {
+          return {
+            ...src,
+            type: "dailymotion",
+            videoId: fixDailymotionId(src.videoId),
+          };
+        }
+        return src;
+      });
+    }
+
     if (episode.videoId) {
       const v = episode.videoId;
       const type = v.startsWith("<") || v.includes("iframe")
         ? "iframe"
-        : /^https?:\/\//i.test(v) ? "video" : "dailymotion";
-      return [{
-        label  : type === "dailymotion" ? "Dailymotion" : type === "iframe" ? "Embed" : "Direct",
-        type,
-        videoId: v,
-      }];
+        : /dailymotion\.com/i.test(v) || /dai\.ly/i.test(v) || !/^https?:\/\//i.test(v)
+          ? "dailymotion"
+          : "video";
+
+      const videoId = type === "dailymotion" ? fixDailymotionId(v) : v;
+
+      return [
+        {
+          label: type === "dailymotion" ? "Dailymotion" : type === "iframe" ? "Embed" : "Direct",
+          type,
+          videoId,
+        },
+      ];
     }
     return [];
   }, [episode]);
 
-  if (loading) return <div className="h-screen bg-black flex items-center justify-center text-white pt-20">Loading Viewer...</div>;
-  if (!episode || !anime) return <div className="text-center py-20 text-white">Episode not found</div>;
+  // Sorted and filtered episodes for the sidebar
+  const sortedEps = useMemo(() => {
+    let list = [...allEpisodes];
+    if (sortOrder === "desc") {
+      list.sort((a, b) => b.episodeNumber - a.episodeNumber);
+    } else {
+      list.sort((a, b) => a.episodeNumber - b.episodeNumber);
+    }
+    if (epSearch.trim()) {
+      const q = epSearch.toLowerCase().trim();
+      list = list.filter((ep) =>
+        ep.episodeNumber?.toString().includes(q) ||
+        (ep.title && ep.title.toLowerCase().includes(q))
+      );
+    }
+    return list;
+  }, [allEpisodes, sortOrder, epSearch]);
 
-  const sortedEps = [...allEpisodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
-  const nextEpisode = sortedEps.find(e => e.episodeNumber === episode.episodeNumber + 1);
-  const prevEpisode = sortedEps.find(e => e.episodeNumber === episode.episodeNumber - 1);
+  const nextEpisode = useMemo(() => {
+    const list = [...allEpisodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+    return list.find((e) => e.episodeNumber === episode?.episodeNumber + 1);
+  }, [allEpisodes, episode?.episodeNumber]);
+
+  const prevEpisode = useMemo(() => {
+    const list = [...allEpisodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+    return list.find((e) => e.episodeNumber === episode?.episodeNumber - 1);
+  }, [allEpisodes, episode?.episodeNumber]);
+
+  if (loading) {
+    return (
+      <div className="h-screen bg-black flex items-center justify-center text-white pt-20">
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="w-8 h-8 border-3 border-[#00cc4c]/30 border-t-[#00cc4c] rounded-full animate-spin" />
+          <p className="text-xs text-gray-400 font-semibold tracking-wide">Loading Donghua Player...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!episode || !anime) {
+    return <div className="text-center py-20 text-white text-sm">Episode not found</div>;
+  }
+
+  // Index of the "Dailymotion World" server (second Dailymotion source)
+  const dwIndex = sources.findIndex((s) => /dailymotion world/i.test(s.label || ""));
+  const hasDailymotionWorld = dwIndex !== -1;
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 p-4 md:p-8 max-w-[1920px] mx-auto min-h-screen pt-24">
-      {/* Main Player Section */}
-      <div className="flex-1 flex flex-col gap-6">
+    <div className="flex flex-col lg:flex-row items-start gap-4 sm:gap-6 p-2.5 sm:p-4 md:p-6 lg:p-8 max-w-[1920px] mx-auto min-h-screen">
+      {/* ── Main Player Section (Left Column) ─────────────────────────────────── */}
+      <div className="flex-1 w-full min-w-0 flex flex-col gap-3 sm:gap-4">
+        {/* Video Player Box */}
         <div className="aspect-video w-full bg-black rounded-xl overflow-hidden border border-white/10 shadow-2xl relative group">
           {sources.length === 0 ? (
-            <div className="w-full h-full flex items-center justify-center text-gray-500 text-sm">
-              No video source available
+            <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-gradient-to-b from-[#18191c] to-[#0d0e10]">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-2">
+                <AlertTriangle size={20} className="text-amber-400" />
+              </div>
+              <h3 className="text-white font-bold text-sm sm:text-base mb-1">Stream Temporarily Unavailable</h3>
+              <p className="text-gray-400 text-xs max-w-md leading-relaxed">
+                The original video host for this episode is currently offline. Alternate servers are being searched.
+              </p>
+              {nextEpisode && (
+                <Link
+                  href={`/watch/${nextEpisode._id}`}
+                  className="mt-3 px-3 py-1.5 rounded-lg bg-[#00cc4c] text-black text-xs font-black uppercase tracking-wider hover:bg-[#00b040] transition-colors"
+                >
+                  Watch Next: EP {nextEpisode.episodeNumber} →
+                </Link>
+              )}
             </div>
           ) : (
             <>
-              {/* Server tabs */}
+              {/* In-player top-left Server tabs: Compact, sleek, touch-friendly, doesn't block video */}
               {sources.length > 1 && (
-                <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
-                  {sources.map((s, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setActiveSource(i)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-widest border transition-all",
-                        i === activeSource
-                          ? "bg-[#00cc4c] text-black border-[#00cc4c]"
-                          : "bg-black/70 text-gray-300 border-white/15 hover:bg-white/10"
-                      )}
-                    >
-                      {s.label || `Server ${i + 1}`}
-                    </button>
-                  ))}
+                <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                  {sources.map((s, i) => {
+                    const label = s.label || `Server ${i + 1}`;
+                    const isDw = /dailymotion world/i.test(label);
+                    const isHls = /4k|hls/i.test(label);
+                    const isRumble = /rumble/i.test(label);
+                    const isSelected = i === activeSource;
+
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => setActiveSource(i)}
+                        className={cn(
+                          "px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-bold uppercase tracking-wider border transition-all flex items-center gap-1 backdrop-blur-md cursor-pointer",
+                          isSelected
+                            ? "bg-[#00cc4c] text-black border-[#00cc4c] shadow-md shadow-[#00cc4c]/40 font-black scale-[1.02]"
+                            : isDw
+                              ? "bg-amber-500/80 text-black border-amber-400 hover:bg-amber-400"
+                              : isHls
+                                ? "bg-purple-900/80 text-purple-200 border-purple-500/50 hover:bg-purple-800"
+                                : isRumble
+                                  ? "bg-emerald-900/80 text-emerald-200 border-emerald-500/50 hover:bg-emerald-800"
+                                  : "bg-black/80 text-gray-200 border-white/20 hover:bg-white/20"
+                        )}
+                      >
+                        {isHls && (
+                          <Zap
+                            size={10}
+                            className={isSelected ? "fill-black text-black" : "fill-purple-300 text-purple-300"}
+                          />
+                        )}
+                        {isRumble && <Tv size={10} />}
+                        {isDw && <Star size={10} className="fill-black" />}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -167,10 +317,12 @@ export default function WatchPage() {
                 if (src.type === "dailymotion") {
                   return (
                     <iframe
-                      src={`https://www.dailymotion.com/embed/video/${src.videoId}?autoplay=1`}
+                      key={src.videoId}
+                      src={`https://geo.dailymotion.com/player/x1l1ry.html?video=${src.videoId}`}
                       className="w-full h-full"
                       allowFullScreen
-                      allow="autoplay"
+                      referrerPolicy="no-referrer"
+                      allow="autoplay; fullscreen; picture-in-picture; web-share"
                     />
                   );
                 }
@@ -178,26 +330,33 @@ export default function WatchPage() {
                 if (src.type === "iframe") {
                   if (src.videoId.startsWith("<")) {
                     return (
-                      <div className="w-full h-full" dangerouslySetInnerHTML={{ __html: src.videoId }} />
+                      <div
+                        key={src.videoId}
+                        className="w-full h-full"
+                        dangerouslySetInnerHTML={{ __html: src.videoId }}
+                      />
                     );
                   }
                   return (
                     <iframe
+                      key={src.videoId}
                       src={src.videoId}
                       className="w-full h-full"
                       allowFullScreen
-                      allow="autoplay"
+                      referrerPolicy="no-referrer"
+                      allow="autoplay; fullscreen; picture-in-picture; web-share"
                     />
                   );
                 }
 
                 // type === "video" (direct MP4 / HLS m3u8)
                 if (/\.m3u8($|\?)/i.test(src.videoId)) {
-                  return <HlsVideo src={src.videoId} poster={episode.thumbnail || anime.poster} />;
+                  return <HlsVideo key={src.videoId} src={src.videoId} poster={episode.thumbnail || anime.poster} />;
                 }
 
                 return (
                   <video
+                    key={src.videoId}
                     src={src.videoId}
                     controls
                     autoPlay
@@ -210,64 +369,84 @@ export default function WatchPage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <h1 className="text-xl md:text-2xl font-bold text-white">
+        {/* Fallback helper tip if multi servers available */}
+        {sources.length > 1 && (
+          <div className="text-[11px] text-gray-400 flex items-center gap-1.5 px-1 leading-snug">
+            <AlertTriangle size={13} className="text-amber-400 flex-shrink-0" />
+            <span>
+              Video na chale ya buffer kare toh upar dusre server button par click karein.
+            </span>
+          </div>
+        )}
+
+        {hasDailymotionWorld && activeSource === dwIndex && (
+          <div className="w-full flex items-center justify-center gap-2 bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">
+            <Star size={13} className="fill-amber-300" />
+            <span>
+              Playing from <span className="text-amber-200">Dailymotion World</span>
+            </span>
+          </div>
+        )}
+
+        {/* Title & Navigation row */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h1 className="text-base sm:text-lg md:text-xl font-bold text-white leading-tight">
               <Link href={`/anime/${anime.slug}`} className="hover:text-[#00cc4c] transition-colors">
                 {anime.title}
               </Link>
-              <span className="text-[#ffd175] ml-2 font-black">| EP {episode.episodeNumber}</span>
+              <span className="text-[#ffd175] ml-1.5 font-black">| EP {episode.episodeNumber}</span>
             </h1>
 
-            <div className="flex items-center gap-2">
+            {/* Next / Prev buttons */}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
               <Link
                 href={prevEpisode ? `/watch/${prevEpisode._id}` : "#"}
                 className={cn(
-                  "p-3 rounded-lg bg-white/5 border border-white/10 transition-colors",
-                  !prevEpisode ? "opacity-50 cursor-not-allowed" : "hover:bg-white/10"
+                  "p-2 sm:p-2.5 rounded-lg bg-white/5 border border-white/10 transition-colors flex items-center justify-center",
+                  !prevEpisode ? "opacity-50 cursor-not-allowed" : "hover:bg-white/10 active:scale-95"
                 )}
                 title={`Previous: EP ${prevEpisode?.episodeNumber || "—"}`}
               >
-                <SkipBack size={20} />
+                <SkipBack size={15} />
               </Link>
               <Link
                 href={nextEpisode ? `/watch/${nextEpisode._id}` : "#"}
                 className={cn(
-                  "p-3 rounded-lg bg-[#00cc4c] border border-[#00cc4c] transition-all transform hover:scale-105 text-black",
+                  "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg bg-[#00cc4c] border border-[#00cc4c] text-black font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all active:scale-95",
                   !nextEpisode ? "opacity-50 cursor-not-allowed" : "hover:bg-[#00a63e]"
                 )}
                 title={nextEpisode ? `Next: EP ${nextEpisode.episodeNumber}` : "Last episode"}
               >
-                <div className="flex items-center gap-2 font-bold px-1">
-                  Next <SkipForward size={20} />
-                </div>
+                <span>Next</span>
+                <SkipForward size={15} />
               </Link>
             </div>
           </div>
 
-          <div className="flex items-center gap-6 py-3 border-y border-white/10">
-            <button className="flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-[#00cc4c] transition-colors">
-              <Heart size={18} /> Favorites
+          {/* Action Row */}
+          <div className="flex items-center gap-4 sm:gap-6 py-2 border-y border-white/10 text-xs sm:text-sm">
+            <button className="flex items-center gap-1.5 font-bold text-gray-400 hover:text-[#00cc4c] transition-colors cursor-pointer">
+              <Heart size={15} /> Favorites
             </button>
             <button
               onClick={() => {
                 navigator.clipboard?.writeText(window.location.href);
               }}
-              className="flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-[#00cc4c] transition-colors"
+              className="flex items-center gap-1.5 font-bold text-gray-400 hover:text-[#00cc4c] transition-colors cursor-pointer"
             >
-              <Share2 size={18} /> Share
+              <Share2 size={15} /> Share
             </button>
           </div>
 
-          <div className="bg-[#1d1e20] p-5 rounded-xl border border-white/5 flex items-start gap-4">
-            <div className="w-14 h-20 relative rounded-lg overflow-hidden flex-shrink-0">
+          {/* Anime Info Card */}
+          <div className="bg-[#1d1e20] p-3 sm:p-4 rounded-xl border border-white/5 flex items-start gap-3">
+            <div className="w-12 h-16 sm:w-14 sm:h-20 relative rounded-lg overflow-hidden flex-shrink-0 bg-black">
               <Image src={anime.poster || ""} alt={anime.title} fill className="object-cover" unoptimized />
             </div>
-            <div className="flex flex-col gap-1">
-              <h3 className="font-bold">{anime.title}</h3>
-              <p className="text-sm text-gray-400 line-clamp-2 leading-relaxed">
-                {anime.description}
-              </p>
+            <div className="flex flex-col gap-0.5">
+              <h3 className="font-bold text-xs sm:text-sm text-white">{anime.title}</h3>
+              <p className="text-[11px] sm:text-xs text-gray-400 line-clamp-2 leading-relaxed">{anime.description}</p>
             </div>
           </div>
 
@@ -275,54 +454,154 @@ export default function WatchPage() {
         </div>
       </div>
 
-      {/* Episode List Sidebar */}
-      <div className="w-full lg:w-[400px] flex flex-col gap-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black flex items-center gap-2 uppercase tracking-tight">
-            <List className="text-[#00cc4c]" size={22} /> Episodes
-          </h2>
-          <span className="text-xs text-gray-500 font-medium">{sortedEps.length} total</span>
+      {/* ── Episode List Sidebar (Right Column with isolated internal scroll) ─── */}
+      <aside className="w-full lg:w-[350px] xl:w-[400px] flex-shrink-0 flex flex-col gap-2.5 lg:sticky lg:top-24 bg-[#14151a] border border-white/10 rounded-2xl p-3 sm:p-4 shadow-2xl">
+        {/* Sidebar Header */}
+        <div className="flex items-center justify-between pb-2 border-b border-white/5">
+          <div className="flex items-center gap-1.5">
+            <div className="w-1 h-4 bg-[#00cc4c] rounded-full" />
+            <List className="text-[#00cc4c]" size={16} />
+            <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-white">Episodes</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold text-gray-400 bg-white/5 px-2 py-0.5 rounded border border-white/10">
+              {allEpisodes.length} total
+            </span>
+            <button
+              onClick={() => {
+                if (episodeListRef.current && activeEpRef.current) {
+                  const container = episodeListRef.current;
+                  const activeEl = activeEpRef.current;
+                  const topPos = activeEl.offsetTop - container.offsetTop;
+                  container.scrollTo({
+                    top: Math.max(0, topPos - container.clientHeight / 2 + activeEl.clientHeight / 2),
+                    behavior: "smooth",
+                  });
+                }
+              }}
+              title="Jump to current playing episode"
+              className="text-[10px] font-black uppercase text-[#00cc4c] hover:underline cursor-pointer"
+            >
+              • Current
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-3">
-          {sortedEps.map((ep) => (
-            <Link
-              key={ep._id}
-              href={`/watch/${ep._id}`}
-              className={cn(
-                "flex gap-3 p-2 rounded-xl border transition-all group",
-                ep._id === id ? "bg-[#00cc4c]/10 border-[#00cc4c]/50 ring-1 ring-[#00cc4c]/20" : "bg-white/5 border-white/5 hover:bg-white/10 border-transparent"
-              )}
-            >
-              <div className="w-32 aspect-video relative rounded-md overflow-hidden flex-shrink-0 shadow-lg">
-                <Image
-                  src={ep.thumbnail || anime.poster || ""}
-                  alt={ep.title}
-                  fill
-                  className="object-cover group-hover:scale-110 transition-transform duration-500"
-                  unoptimized
-                />
-                {ep._id === id && (
-                  <div className="absolute inset-0 bg-[#00cc4c]/50 flex items-center justify-center">
-                    <Play size={20} className="fill-black text-black" />
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-col justify-center gap-0.5 overflow-hidden">
-                <span className={cn("text-[10px] font-black uppercase", ep._id === id ? "text-[#00cc4c]" : "text-gray-500")}>
-                  {ep._id === id ? "Playing Now" : `Episode ${ep.episodeNumber}`}
-                </span>
-                <h4 className="font-bold text-sm truncate">{anime.title}</h4>
-                <div className="flex items-center gap-1.5 text-[10px] text-gray-500 font-bold">
-                  {(ep.sources?.length || 1) > 1
-                    ? <span className="text-[#ffd175]">{ep.sources.length} SERVERS</span>
-                    : <span>{ep.sources?.[0]?.label || "Dailymotion"}</span>}
-                </div>
-              </div>
-            </Link>
-          ))}
+        {/* Search & Sort Controls */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search episode #..."
+              value={epSearch}
+              onChange={(e) => setEpSearch(e.target.value)}
+              className="w-full bg-[#1e2027] border border-white/10 rounded-lg pl-7 pr-6 py-1 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#00cc4c] transition-colors"
+            />
+            {epSearch && (
+              <button
+                onClick={() => setEpSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white text-xs font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))}
+            title={
+              sortOrder === "desc"
+                ? "Showing Newest first. Click for Oldest first."
+                : "Showing Oldest first. Click for Newest first."
+            }
+            className="flex items-center gap-1 bg-[#1e2027] border border-white/10 hover:border-white/20 px-2 py-1 rounded-lg text-[11px] font-bold text-gray-300 hover:text-white transition-colors cursor-pointer flex-shrink-0"
+          >
+            <ArrowUpDown size={11} className="text-[#00cc4c]" />
+            <span>{sortOrder === "desc" ? "Newest" : "Oldest"}</span>
+          </button>
         </div>
-      </div>
+
+        {/* Scrollable Episodes List Container with Isolated Scroll */}
+        <div
+          ref={episodeListRef}
+          className="flex flex-col gap-2 overflow-y-auto episodes-scroll pr-1 max-h-[360px] sm:max-h-[440px] lg:max-h-[calc(100vh-230px)] xl:max-h-[660px]"
+          style={{ overscrollBehaviorY: "contain" }}
+        >
+          {sortedEps.length === 0 ? (
+            <div className="text-center py-6 text-gray-500 text-xs">
+              No episode found matching &quot;{epSearch}&quot;
+            </div>
+          ) : (
+            sortedEps.map((ep) => {
+              const isPlaying = ep._id === id;
+              return (
+                <Link
+                  key={ep._id}
+                  ref={isPlaying ? activeEpRef : null}
+                  href={`/watch/${ep._id}`}
+                  className={cn(
+                    "flex gap-2.5 p-1.5 sm:p-2 rounded-xl border transition-all duration-200 group relative",
+                    isPlaying
+                      ? "bg-[#00cc4c]/15 border-[#00cc4c] shadow-[0_0_12px_rgba(0,204,76,0.2)] ring-1 ring-[#00cc4c]/40"
+                      : "bg-[#191a21] border-white/5 hover:bg-[#20222b] hover:border-white/15"
+                  )}
+                >
+                  <div className="w-24 sm:w-28 aspect-video relative rounded-lg overflow-hidden flex-shrink-0 shadow-md bg-black">
+                    <Image
+                      src={ep.thumbnail || anime.poster || ""}
+                      alt={ep.title || `Episode ${ep.episodeNumber}`}
+                      fill
+                      className="object-cover group-hover:scale-108 transition-transform duration-300"
+                      unoptimized
+                    />
+                    {isPlaying ? (
+                      <div className="absolute inset-0 bg-[#00cc4c]/60 flex items-center justify-center">
+                        <Play size={16} className="fill-black text-black animate-pulse" />
+                      </div>
+                    ) : (
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <Play size={14} className="fill-white text-white" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col justify-center gap-0.5 overflow-hidden flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "text-[9px] sm:text-[10px] font-black uppercase tracking-wider",
+                          isPlaying ? "text-[#00cc4c]" : "text-gray-400"
+                        )}
+                      >
+                        {isPlaying ? "Playing Now" : `Episode ${ep.episodeNumber}`}
+                      </span>
+                    </div>
+                    <h4
+                      className={cn(
+                        "font-bold text-xs truncate transition-colors",
+                        isPlaying ? "text-white" : "text-gray-300 group-hover:text-white"
+                      )}
+                    >
+                      {ep.title || `${anime.title} - EP ${ep.episodeNumber}`}
+                    </h4>
+                    <div className="flex items-center gap-1.5 text-[9px] text-gray-500 font-bold">
+                      {(ep.sources?.length || 1) > 1 ? (
+                        <span className="text-[#ffd175]">{ep.sources.length} SERVERS</span>
+                      ) : (
+                        <span>{ep.sources?.[0]?.label || "Dailymotion"}</span>
+                      )}
+                      {(ep.sources || []).some((s: any) => /dailymotion world/i.test(s.label || "")) && (
+                        <span className="px-1 py-0.1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center gap-0.5 text-[8px]">
+                          <Star size={6} className="fill-amber-300" /> 2 servers
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
