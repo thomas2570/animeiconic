@@ -36,6 +36,7 @@ router.get('/', async (req, res) => {
   const dropLookup = { $project: { _eps: 0 } };
 
   try {
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
     const animeList = await Anime.aggregate([
       { $match: query },
       episodeLookup,
@@ -139,6 +140,7 @@ let _cachedScheduleAt = 0;
 // @desc    Get weekly release schedule (Day-wise donghua releases)
 router.get('/schedule', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=600');
     const now = Date.now();
     if (_cachedSchedule && now - _cachedScheduleAt < 10 * 60 * 1000) {
       return res.json(_cachedSchedule);

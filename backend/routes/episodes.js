@@ -53,6 +53,7 @@ const buildSources = (videoId, extraSources) => {
 //          first) — mirrors donghuafun's "Last Update" home section.
 router.get('/latest', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
     const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
 
     // One episode per anime: pick the episode with the highest episode number

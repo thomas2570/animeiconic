@@ -93,6 +93,62 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'donghuastream.org',
       },
+      {
+        protocol: 'https',
+        hostname: 'donghuaworld.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img.animeschedule.net',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img.nga.178.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'liangcang-material.alicdn.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'myanimelist.net',
+      },
+      {
+        protocol: 'https',
+        hostname: 'pic.baike.soso.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'pic0.iqiyipic.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'seatv24.xyz',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.doubanio.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.iqiyipic.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.qpic.cn',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.alicdn.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.soso.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.gtimg.cn',
+      },
     ],
   },
   turbopack: {
