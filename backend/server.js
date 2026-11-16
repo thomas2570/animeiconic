@@ -21,7 +21,9 @@ const path      = require('path');
 const dns = require('dns');
 try {
   dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch (e) {}
+} catch {
+  // DNS override fallback
+}
 
 const setupSyncCron = require('./cron/syncEpisodes');
 
@@ -40,23 +42,22 @@ let lastDbError = null;
 
 const connectDB = async () => {
   if (mongoose.connection.readyState === 1) return mongoose.connection;
-  if (!MONGO_URI) {
+  const uri = MONGO_URI;
+  if (!uri) {
     const msg = 'MONGODB_URI environment variable is missing';
     lastDbError = msg;
     console.error('❌ ' + msg);
     throw new Error(msg);
   }
   try {
-    await mongoose.connect(MONGO_URI, {
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-    });
+    await mongoose.connect(uri);
     lastDbError = null;
     console.log('✅  MongoDB Connected');
     return mongoose.connection;
   } catch (err) {
-    lastDbError = err.message;
-    console.error('❌  MongoDB Connection Error:', err.message);
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    lastDbError = errorMsg;
+    console.error('❌  MongoDB Connection Error:', errorMsg);
     throw err;
   }
 };
@@ -75,9 +76,10 @@ app.use(async (req, res, next) => {
     }
     next();
   } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
     return res.status(500).json({
       error: 'Database connection failed',
-      message: err.message,
+      message: errorMsg,
       lastDbError,
     });
   }
