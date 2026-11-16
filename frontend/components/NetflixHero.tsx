@@ -43,15 +43,23 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
     try {
       const { data } = await api.get("/episodes/latest?limit=100");
       const items = data || [];
-      const todayStr = new Date().toDateString();
-      const yest = new Date();
-      yest.setDate(yest.getDate() - 1);
-      const yestStr = yest.toDateString();
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+      const startOfTomorrow = startOfToday + 24 * 60 * 60 * 1000;
 
-      const todayItems = items.filter((item: any) => new Date(item.episode?.createdAt || item.episode?.updatedAt).toDateString() === todayStr);
-      const yesterdayItems = items.filter((item: any) => new Date(item.episode?.createdAt || item.episode?.updatedAt).toDateString() === yestStr);
+      const todayItems = items.filter((item: any) => {
+        const t = new Date(item.episode?.createdAt || item.episode?.updatedAt || 0).getTime();
+        return t >= startOfToday && t < startOfTomorrow;
+      });
+      const yesterdayItems = items.filter((item: any) => {
+        const t = new Date(item.episode?.createdAt || item.episode?.updatedAt || 0).getTime();
+        return t >= startOfYesterday && t < startOfToday;
+      });
+
+      // ONLY Present Day (Today) + 1 Day Before (Yesterday)
       const daily = [...todayItems, ...yesterdayItems];
-      setHeroSlides(daily.length > 0 ? daily : items.slice(0, 20));
+      setHeroSlides(daily);
     } catch (err) {
       console.error("Hero slider error:", err);
     } finally {
@@ -60,10 +68,10 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
   };
 
   useEffect(() => {
-    if (slides && slides.length > 0) {
+    if (slides !== undefined) {
       setHeroSlides(slides);
       setHeroLoading(false);
-    } else if (!slides) {
+    } else {
       fetchHero();
       const refreshInterval = setInterval(fetchHero, 300000);
       return () => clearInterval(refreshInterval);
@@ -135,11 +143,10 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
 
       {/* Content */}
       {(() => {
-        const itemDate = new Date(current.episode?.createdAt || current.episode?.updatedAt || Date.now());
-        const isToday = itemDate.toDateString() === new Date().toDateString();
-        const yest = new Date();
-        yest.setDate(yest.getDate() - 1);
-        const isYesterday = itemDate.toDateString() === yest.toDateString();
+        const itemTime = new Date(current.episode?.createdAt || current.episode?.updatedAt || Date.now()).getTime();
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const isToday = itemTime >= startOfToday;
 
         return (
           <div className={`relative h-full flex flex-col justify-center px-4 sm:px-8 md:px-16 max-w-7xl mx-auto gap-2.5 sm:gap-4 transition-all duration-400 ${transitioning ? "opacity-0 translate-y-3" : "opacity-100 translate-y-0"}`}>
@@ -148,13 +155,9 @@ export default function NetflixHero({ slides }: { slides?: HeroSlide[] }) {
                 <span className="px-2.5 py-0.5 rounded-full bg-[#00cc4c] text-black font-black tracking-widest text-[9px] sm:text-[10px] uppercase flex items-center gap-1 shadow-md shadow-[#00cc4c]/30">
                   <Zap size={10} className="fill-black" /> Today&apos;s Release
                 </span>
-              ) : isYesterday ? (
+              ) : (
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-black font-black tracking-widest text-[9px] sm:text-[10px] uppercase flex items-center gap-1 shadow-md shadow-amber-500/30">
                   <Clock size={10} className="fill-black" /> Yesterday&apos;s Update
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-black tracking-widest text-[9px] sm:text-[10px] uppercase flex items-center gap-1">
-                  <Zap size={10} className="fill-white" /> Recent Release
                 </span>
               )}
               <span className="text-[#ffd175] font-black text-[9px] sm:text-[11px] uppercase tracking-wider">

@@ -22,32 +22,28 @@ export default function Home() {
         const { data } = await api.get("/episodes/latest?limit=100");
         const items = data || [];
 
-        const todayStr = new Date().toDateString();
-        const yest = new Date();
-        yest.setDate(yest.getDate() - 1);
-        const yestStr = yest.toDateString();
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+        const startOfTomorrow = startOfToday + 24 * 60 * 60 * 1000;
 
-        // 1. Episodes fetched TODAY
+        // 1. Episodes fetched TODAY (Present day)
         const todayItems = items.filter((item: any) => {
-          const d = new Date(item.episode?.createdAt || item.episode?.updatedAt || Date.now());
-          return d.toDateString() === todayStr;
+          const t = new Date(item.episode?.createdAt || item.episode?.updatedAt || 0).getTime();
+          return t >= startOfToday && t < startOfTomorrow;
         });
 
-        // 2. Episodes fetched YESTERDAY
+        // 2. Episodes fetched YESTERDAY (1 day before)
         const yesterdayItems = items.filter((item: any) => {
-          const d = new Date(item.episode?.createdAt || item.episode?.updatedAt || Date.now());
-          return d.toDateString() === yestStr;
+          const t = new Date(item.episode?.createdAt || item.episode?.updatedAt || 0).getTime();
+          return t >= startOfYesterday && t < startOfToday;
         });
 
-        // Combine Today + Yesterday for the top Hero Slider:
-        // Today's episodes come first, followed by Yesterday's episodes!
+        // Combine Today + Yesterday:
+        // Today's episodes come first, followed by Yesterday's episodes.
+        // STRICT RULE: No episodes older than yesterday are ever shown.
         const dailySlides = [...todayItems, ...yesterdayItems];
-
-        if (dailySlides.length > 0) {
-          setHeroSlides(dailySlides);
-        } else if (items.length > 0) {
-          setHeroSlides(items.slice(0, 20));
-        }
+        setHeroSlides(dailySlides);
       } catch (error) {
         console.error("Error fetching latest releases:", error);
       } finally {
@@ -96,7 +92,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-6 sm:gap-10 pb-20">
       {/* ── 1. Hero Slider (Shows Today's & Yesterday's Broadcast Episodes) ── */}
-      <NetflixHero slides={heroSlides.length > 0 ? heroSlides : undefined} />
+      <NetflixHero slides={loading ? undefined : heroSlides} />
 
       {/* ── 2. Popular Today ─────────────────────────────────────────────────── */}
       <section className="px-3 sm:px-6 md:px-12 max-w-[1600px] mx-auto w-full">
