@@ -18,6 +18,11 @@ const mongoose  = require('mongoose');
 const cors      = require('cors');
 const path      = require('path');
 
+const dns = require('dns');
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch (e) {}
+
 const setupSyncCron = require('./cron/syncEpisodes');
 
 const app = express();
@@ -31,16 +36,52 @@ app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 // ── Database Connection ───────────────────────────────────────────────────────
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
 
-if (!MONGO_URI) {
-  console.error('❌  MONGODB_URI is not set in environment variables.');
-} else if (mongoose.connection.readyState === 0) {
-  mongoose
-    .connect(MONGO_URI)
-    .then(() => console.log('✅  MongoDB Connected'))
-    .catch((err) => {
-      console.error('❌  MongoDB Connection Error:', err.message);
+let lastDbError = null;
+
+const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
+  if (!MONGO_URI) {
+    const msg = 'MONGODB_URI environment variable is missing';
+    lastDbError = msg;
+    console.error('❌ ' + msg);
+    throw new Error(msg);
+  }
+  try {
+    await mongoose.connect(MONGO_URI, {
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
     });
+    lastDbError = null;
+    console.log('✅  MongoDB Connected');
+    return mongoose.connection;
+  } catch (err) {
+    lastDbError = err.message;
+    console.error('❌  MongoDB Connection Error:', err.message);
+    throw err;
+  }
+};
+
+// Initial non-blocking connect attempt
+if (MONGO_URI) {
+  connectDB().catch(() => {});
 }
+
+// Middleware to ensure DB connection is ready before executing queries
+app.use(async (req, res, next) => {
+  if (req.path === '/api/health') return next();
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
+    next();
+  } catch (err) {
+    return res.status(500).json({
+      error: 'Database connection failed',
+      message: err.message,
+      lastDbError,
+    });
+  }
+});
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth',     require('./routes/auth'));
@@ -55,11 +96,15 @@ app.use('/api/sync',     require('./routes/sync'));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
+  const uri = process.env.MONGODB_URI || process.env.MONGO_URI || '';
   res.json({
     status   : 'ok',
     timestamp: new Date().toISOString(),
     node     : process.version,
     env      : process.env.NODE_ENV || 'development',
+    dbState  : mongoose.connection.readyState,
+    hasMongoUri: !!uri,
+    lastDbError,
   });
 });
 
