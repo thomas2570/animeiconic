@@ -196,16 +196,16 @@ export default function WatchPage() {
     }
 
     // Server priority ordering:
-    // 1. English servers first (ENG GANJING, ENG 4KVIP, ENG RUMBLE, etc.)
-    // 2. Other working non-Dailymotion servers (INDO GANJING, 4K HLS, Rumble, etc.)
-    // 3. Dailymotion servers last (only if no alternative exists)
+    // 1. Dailymotion first preference (Rank 0)
+    // 2. English servers (ENG GANJING, ENG 4KVIP, etc.) (Rank 1)
+    // 3. Other servers (4K HLS, Indo, etc.) (Rank 2)
     const getPriority = (item: any) => {
       const label = (item.label || "").toLowerCase();
-      const isEng = /\b(eng|english)\b|eng\s*ganjing|eng\s*rumble|eng\s*4k/i.test(label);
       const isDm = item.type === "dailymotion" || /dailymotion/i.test(label);
-      if (isEng) return 0; // Rank 0: English
-      if (!isDm) return 1; // Rank 1: Non-Dailymotion working server
-      return 2;            // Rank 2: Dailymotion fallback
+      const isEng = /\b(eng|english)\b|eng\s*ganjing|eng\s*rumble|eng\s*4k/i.test(label);
+      if (isDm) return 0; // Rank 0: Dailymotion is ALWAYS top priority
+      if (isEng) return 1; // Rank 1: English
+      return 2;            // Rank 2: Others (4K HLS, Indo, etc.)
     };
 
     return [...list].sort((a, b) => getPriority(a) - getPriority(b));
@@ -357,8 +357,7 @@ export default function WatchPage() {
                       src={src.videoId}
                       className="w-full h-full"
                       allowFullScreen
-                      referrerPolicy="no-referrer"
-                      allow="autoplay; fullscreen; picture-in-picture; web-share"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     />
                   );
                 }
@@ -382,16 +381,6 @@ export default function WatchPage() {
             </>
           )}
         </div>
-
-        {/* Fallback helper tip if multi servers available */}
-        {sources.length > 1 && (
-          <div className="text-[11px] text-gray-400 flex items-center gap-1.5 px-1 leading-snug">
-            <AlertTriangle size={13} className="text-amber-400 flex-shrink-0" />
-            <span>
-              Video na chale ya buffer kare toh upar dusre server button par click karein.
-            </span>
-          </div>
-        )}
 
         {/* Title & Navigation row */}
         <div className="flex flex-col gap-3">
@@ -455,7 +444,10 @@ export default function WatchPage() {
             </div>
           </div>
 
-          <CommentSection episodeId={episode._id} />
+          {/* Desktop Comment Section (under player on desktop) */}
+          <div className="hidden lg:block">
+            <CommentSection episodeId={episode._id} />
+          </div>
         </div>
       </div>
 
@@ -607,6 +599,11 @@ export default function WatchPage() {
           )}
         </div>
       </aside>
+
+      {/* Mobile Comment Section (displayed at the very bottom after episode list) */}
+      <div className="w-full lg:hidden">
+        <CommentSection episodeId={episode._id} />
+      </div>
     </div>
   );
 }

@@ -77,7 +77,7 @@ router.get('/latest', async (req, res) => {
           createdAt  : { $first: '$createdAt' },
         },
       },
-      { $sort: { updatedAt: -1, createdAt: -1 } },
+      { $sort: { createdAt: -1, updatedAt: -1 } },
       { $limit: limit },
     ]);
 
