@@ -17,10 +17,34 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
 
+  const getSectionTitle = (dateStr: string) => {
+    const today = new Date();
+    const todayStr = today.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    const yesterdayStr = yesterday.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+    if (dateStr === todayStr) {
+      return `Today's Releases (${today.toLocaleDateString('en-US', { weekday: 'long' })})`;
+    }
+    if (dateStr === yesterdayStr) {
+      return `Yesterday's Updates (${yesterday.toLocaleDateString('en-US', { weekday: 'long' })})`;
+    }
+    try {
+      const d = new Date(dateStr);
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
+      const dayMonth = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return `${dayName}'s Releases (${dayMonth})`;
+    } catch {
+      return dateStr;
+    }
+  };
+
   useEffect(() => {
     const fetchLatest = async () => {
       try {
-        const { data } = await api.get("/episodes/latest?limit=50");
+        const { data } = await api.get("/episodes/latest?limit=100");
         const items = data || [];
         
         // Group by local date string
@@ -118,12 +142,12 @@ export default function Home() {
               </div>
             </div>
           ) : (
-            groupedReleases.slice(0, 2).map((group, groupIndex) => (
+            groupedReleases.slice(0, 3).map((group, groupIndex) => (
               <div key={group.dateStr}>
                 <div className="flex items-center justify-between mb-4 sm:mb-6">
                   <h2 className="text-base sm:text-xl md:text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                     <div className="w-1.5 h-6 bg-[#00cc4c] rounded-full" />
-                    {groupIndex === 0 ? "Latest Releases" : (groupIndex === 1 ? "Yesterday's Updates" : group.dateStr)}
+                    {getSectionTitle(group.dateStr)}
                   </h2>
                   {groupIndex === 0 && (
                     <Link href="/az-list" className="text-[#00cc4c] text-[11px] sm:text-xs font-black uppercase hover:underline tracking-wider">
@@ -133,7 +157,7 @@ export default function Home() {
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3.5 md:gap-5">
-                  {group.items.slice(0, 8).map((item) => {
+                  {group.items.slice(0, 16).map((item) => {
                     const anime = item.anime;
                     const episode = item.episode;
                     if (!anime) return null;

@@ -131,31 +131,90 @@ const DONGHUAFUN_SCHEDULE = {
   ]
 };
 
+// In-memory cache for schedule (refreshed every 10 minutes)
+let _cachedSchedule = null;
+let _cachedScheduleAt = 0;
+
 // @route   GET /api/anime/schedule
 // @desc    Get weekly release schedule (Day-wise donghua releases)
 router.get('/schedule', async (req, res) => {
   try {
+    const now = Date.now();
+    if (_cachedSchedule && now - _cachedScheduleAt < 10 * 60 * 1000) {
+      return res.json(_cachedSchedule);
+    }
+
     const Episode = require('../models/Episode');
-    const result = {};
+
+    // 1. Fetch all anime in 1 single fast query
+    const allDbAnimes = await Anime.find({})
+      .select('title slug poster banner status releaseYear rating genres')
+      .lean();
+
+    const animeMap = new Map();
+    for (const a of allDbAnimes) {
+      if (a.title) animeMap.set(a.title.toLowerCase().trim(), a);
+    }
+
+    const findAnime = (title) => {
+      const clean = title.toLowerCase().trim();
+      if (animeMap.has(clean)) return animeMap.get(clean);
+      for (const [key, val] of animeMap.entries()) {
+        if (key.includes(clean) || clean.includes(key)) return val;
+      }
+      return null;
+    };
+
+    const matchedAnimeIds = [];
+    const animeByScheduleTitle = new Map();
 
     for (const [day, titles] of Object.entries(DONGHUAFUN_SCHEDULE)) {
-      result[day] = [];
       for (const title of titles) {
-        const anime = await Anime.findOne({ title: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') })
-          .select('title slug poster banner status releaseYear rating genres')
-          .lean();
-        if (anime) {
-          const latestEp = await Episode.findOne({ animeId: anime._id })
-            .sort({ episodeNumber: -1 })
-            .select('episodeNumber _id createdAt updatedAt')
-            .lean();
+        const found = findAnime(title);
+        if (found) {
+          matchedAnimeIds.push(found._id);
+          animeByScheduleTitle.set(title, found);
+        }
+      }
+    }
+
+    // 2. Fetch latest episode for each matched anime in 1 single aggregation
+    const latestEps = await Episode.aggregate([
+      { $match: { animeId: { $in: matchedAnimeIds } } },
+      { $sort: { animeId: 1, episodeNumber: -1 } },
+      {
+        $group: {
+          _id: '$animeId',
+          episodeNumber: { $first: '$episodeNumber' },
+          createdAt: { $first: '$createdAt' },
+          updatedAt: { $first: '$updatedAt' },
+        },
+      },
+    ]);
+
+    const epMap = new Map();
+    for (const ep of latestEps) {
+      epMap.set(ep._id.toString(), ep);
+    }
+
+    const result = {};
+    for (const [day, titles] of Object.entries(DONGHUAFUN_SCHEDULE)) {
+      result[day] = [];
+      const seen = new Set();
+      for (const title of titles) {
+        const anime = animeByScheduleTitle.get(title);
+        if (anime && !seen.has(anime._id.toString())) {
+          seen.add(anime._id.toString());
           result[day].push({
             anime,
-            latestEpisode: latestEp || null,
+            latestEpisode: epMap.get(anime._id.toString()) || null,
           });
         }
       }
     }
+
+    _cachedSchedule = result;
+    _cachedScheduleAt = now;
 
     res.json(result);
   } catch (error) {
