@@ -43,6 +43,23 @@ export default function AdminDashboard() {
   const { confirm, alert } = useModal();
 
   useEffect(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (!stored) {
+        router.push("/login");
+        return;
+      }
+      const user = JSON.parse(stored);
+      if (user.role !== "admin" || user.email?.toLowerCase().trim() !== "ankursinghp2005@gmail.com") {
+        router.push("/");
+        return;
+      }
+    } catch {
+      router.push("/login");
+    }
+  }, [router]);
+
+  useEffect(() => {
     fetchAnime();
   }, []);
 

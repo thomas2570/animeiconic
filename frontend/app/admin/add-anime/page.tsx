@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save, Loader2, Image as ImageIcon, Type, Calendar, Tags, AlignLeft, Upload, X } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +23,23 @@ export default function AddAnime() {
   const [uploading, setUploading] = useState<string | null>(null);
 
   const router = useRouter();
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (!stored) {
+        router.push("/login");
+        return;
+      }
+      const user = JSON.parse(stored);
+      if (user.role !== "admin" || user.email?.toLowerCase().trim() !== "ankursinghp2005@gmail.com") {
+        router.push("/");
+        return;
+      }
+    } catch {
+      router.push("/login");
+    }
+  }, [router]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const title = e.target.value;
