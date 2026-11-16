@@ -119,7 +119,7 @@ export default function WatchPage() {
     if (id) fetchData();
   }, [id]);
 
-  // Reset to the first video server whenever a new episode loads
+  // Reset to the default video server whenever a new episode loads
   useEffect(() => {
     setActiveSource(0);
   }, [episode?._id]);
@@ -162,8 +162,9 @@ export default function WatchPage() {
       return v;
     };
 
+    let list: any[] = [];
     if (Array.isArray(episode.sources) && episode.sources.length > 0) {
-      return episode.sources.map((src: any) => {
+      list = episode.sources.map((src: any) => {
         if (src.type === "dailymotion" || /dailymotion\.com/i.test(src.videoId) || /dai\.ly/i.test(src.videoId)) {
           return {
             ...src,
@@ -173,9 +174,7 @@ export default function WatchPage() {
         }
         return src;
       });
-    }
-
-    if (episode.videoId) {
+    } else if (episode.videoId) {
       const v = episode.videoId;
       const type = v.startsWith("<") || v.includes("iframe")
         ? "iframe"
@@ -185,15 +184,31 @@ export default function WatchPage() {
 
       const videoId = type === "dailymotion" ? fixDailymotionId(v) : v;
 
-      return [
+      list = [
         {
           label: type === "dailymotion" ? "Dailymotion" : type === "iframe" ? "Embed" : "Direct",
           type,
           videoId,
         },
       ];
+    } else {
+      return [];
     }
-    return [];
+
+    // Server priority ordering:
+    // 1. English servers first (ENG GANJING, ENG 4KVIP, ENG RUMBLE, etc.)
+    // 2. Other working non-Dailymotion servers (INDO GANJING, 4K HLS, Rumble, etc.)
+    // 3. Dailymotion servers last (only if no alternative exists)
+    const getPriority = (item: any) => {
+      const label = (item.label || "").toLowerCase();
+      const isEng = /\b(eng|english)\b|eng\s*ganjing|eng\s*rumble|eng\s*4k/i.test(label);
+      const isDm = item.type === "dailymotion" || /dailymotion/i.test(label);
+      if (isEng) return 0; // Rank 0: English
+      if (!isDm) return 1; // Rank 1: Non-Dailymotion working server
+      return 2;            // Rank 2: Dailymotion fallback
+    };
+
+    return [...list].sort((a, b) => getPriority(a) - getPriority(b));
   }, [episode]);
 
   // Sorted and filtered episodes for the sidebar
