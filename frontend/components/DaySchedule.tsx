@@ -108,22 +108,22 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
   const activeItems = scheduleData[activeDay] || [];
 
   return (
-    <section className="w-full bg-[#16181f]/90 border border-white/5 rounded-2xl p-2.5 sm:p-5 lg:p-7 backdrop-blur-md shadow-2xl relative overflow-hidden">
+    <section className="w-full bg-[#16181f]/90 border border-white/5 rounded-2xl p-3 sm:p-4 lg:p-5 backdrop-blur-md shadow-2xl relative overflow-hidden">
       {/* Background glow decoration */}
       <div className="absolute -top-32 -left-32 w-64 h-64 bg-[#00cc4c]/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -right-32 w-64 h-64 bg-red-600/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-3 sm:mb-5 relative z-10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-3 sm:mb-4 relative z-10">
         <div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="p-1 sm:p-1.5 rounded-lg bg-[#00cc4c]/15 text-[#00cc4c] border border-[#00cc4c]/30">
               <CalendarDays size={15} className="animate-pulse" />
             </div>
-            <h2 className="text-sm sm:text-lg lg:text-2xl font-black uppercase tracking-tight text-white flex items-center gap-1.5">
+            <h2 className="text-sm sm:text-lg lg:text-xl font-bold uppercase tracking-tight text-white flex items-center gap-1.5">
               Weekly Release Schedule
             </h2>
-            <span className="inline-flex items-center gap-1 text-[8px] sm:text-[9px] uppercase font-black tracking-wider px-1.5 py-0.2 rounded-full bg-[#00cc4c]/20 text-[#00cc4c] border border-[#00cc4c]/30">
+            <span className="inline-flex items-center gap-1 text-[8px] sm:text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded-full bg-[#00cc4c]/20 text-[#00cc4c] border border-[#00cc4c]/30">
               <Sparkles size={9} /> Day-Wise
             </span>
           </div>
@@ -135,7 +135,7 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
         {showAllLink && (
           <Link
             href="/schedule"
-            className="self-start sm:self-auto inline-flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-[#00cc4c] hover:text-[#00e655] transition-colors group bg-white/5 hover:bg-white/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-white/10"
+            className="self-start sm:self-auto inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#00cc4c] hover:text-[#00e655] transition-colors group bg-white/5 hover:bg-white/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-white/10"
           >
             <span>Full Week View</span>
             <ChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
@@ -143,8 +143,8 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
         )}
       </div>
 
-      {/* ── 7-Day Grid: Guaranteed to fit 100% on ANY phone screen without cutoff ── */}
-      <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-3.5 sm:mb-5 relative z-10">
+      {/* ── 7-Day Grid: Sleek, slim & responsive ── */}
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 md:gap-2 mb-3 sm:mb-4 relative z-10">
         {DAYS_OF_WEEK.map((day) => {
           const isToday = day.toLowerCase() === currentDayName.toLowerCase();
           const isActive = day === activeDay;
@@ -155,25 +155,25 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
               key={day}
               onClick={() => setActiveDay(day)}
               className={cn(
-                "relative flex flex-col items-center justify-center py-2 sm:py-2.5 px-0.5 sm:px-1.5 rounded-xl transition-all duration-200 cursor-pointer select-none",
+                "relative flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:py-2 px-1 sm:px-2 rounded-lg sm:rounded-xl transition-all duration-200 cursor-pointer select-none min-h-[34px] sm:min-h-[38px]",
                 isActive
-                  ? "bg-[#00cc4c] text-black shadow-[0_0_15px_rgba(0,204,76,0.35)] scale-[1.02] z-10 font-black"
+                  ? "bg-[#00cc4c] text-black shadow-[0_0_12px_rgba(0,204,76,0.25)] font-bold scale-[1.01]"
                   : isToday
-                    ? "bg-[#20222a] text-white border border-[#00cc4c]/50 hover:bg-[#282a34]"
-                    : "bg-[#20222a] text-gray-300 hover:text-white hover:bg-[#282a34] border border-white/5"
+                    ? "bg-[#1f222b] text-white border border-[#00cc4c]/50 hover:bg-[#272b37]"
+                    : "bg-[#181a22] text-gray-300 hover:text-white hover:bg-[#222530] border border-white/5"
               )}
             >
               {/* Day Label */}
-              <span className="text-[10px] sm:text-xs font-black uppercase tracking-tight leading-none">
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-tight leading-none">
                 {DAY_SHORT[day]}
               </span>
 
-              {/* Counter & Today Indicator */}
-              <div className="flex items-center gap-1 mt-1">
+              {/* Counter & Today Dot */}
+              <div className="flex items-center gap-1 leading-none">
                 {isToday && (
                   <span
                     className={cn(
-                      "w-1.5 h-1.5 rounded-full",
+                      "w-1.5 h-1.5 rounded-full shrink-0",
                       isActive ? "bg-black" : "bg-[#00cc4c] animate-pulse"
                     )}
                   />
@@ -181,7 +181,7 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
                 {!loading && itemCount > 0 && (
                   <span
                     className={cn(
-                      "text-[9px] font-bold px-1 rounded-full leading-none",
+                      "text-[9px] sm:text-[10px] font-semibold px-1 rounded-full leading-none",
                       isActive ? "bg-black/20 text-black" : "text-gray-400"
                     )}
                   >
@@ -190,11 +190,11 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
                 )}
               </div>
 
-              {/* Today text badge on sm+ */}
+              {/* Today text badge on md+ */}
               {isToday && (
                 <span
                   className={cn(
-                    "hidden sm:inline-block text-[8px] font-black uppercase px-1 rounded mt-0.5",
+                    "hidden md:inline-block text-[8px] font-bold uppercase px-1 py-0.2 rounded leading-none shrink-0",
                     isActive ? "bg-black/20 text-black" : "text-[#00cc4c]"
                   )}
                 >

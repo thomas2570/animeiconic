@@ -23,7 +23,7 @@ const BROWSE_LINKS = [
 export default function Footer() {
   return (
     <footer className="bg-[#0d0e11] border-t border-white/5 mt-auto">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 py-6 sm:py-8 flex flex-col items-center gap-5 sm:gap-6">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 md:px-8 pt-6 sm:pt-8 pb-24 sm:pb-8 flex flex-col items-center gap-5 sm:gap-6">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-1.5 sm:gap-2">
           <div className="bg-red-600 p-1 sm:p-1.5 rounded-md shadow-lg shadow-red-600/30">
@@ -66,12 +66,12 @@ export default function Footer() {
 
         {/* Divider */}
         <div className="w-full border-t border-white/5 pt-4 flex flex-col md:flex-row items-center justify-between gap-2.5">
-          <p className="text-gray-500 text-[11px] text-center">
+          <p className="text-gray-500 text-[11px] text-center md:text-left">
             © {new Date().getFullYear()} <span className="text-gray-300 font-semibold">Anime Iconic</span>. All rights reserved.
           </p>
-          <p className="text-gray-500 text-[11px] flex items-center gap-1 text-center">
-            Videos & images collected from the Internet. No files stored on this server. Made with{" "}
-            <Heart size={11} className="text-red-600 fill-red-600" /> for Donghua fans
+          <p className="text-gray-500 text-[11px] text-center md:text-right leading-relaxed max-w-xl">
+            Videos &amp; images collected from the Internet. No files stored on this server. Made with{" "}
+            <Heart size={11} className="inline text-red-600 fill-red-600 align-middle -mt-0.5 mx-0.5" /> for Donghua fans
           </p>
         </div>
       </div>
