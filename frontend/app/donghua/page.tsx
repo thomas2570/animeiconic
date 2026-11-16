@@ -46,7 +46,6 @@ function DonghuaBrowseContent() {
     setGenre(g);
     setPage(1);
     fetchAnime(1, g, status, sort);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const applyFilters = (p: number, g: string, s: string) => {

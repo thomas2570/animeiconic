@@ -1,3 +1,4 @@
+// @ts-nocheck
 const mongoose = require('mongoose');
 const Anime = require('./models/Anime');
 const Episode = require('./models/Episode');

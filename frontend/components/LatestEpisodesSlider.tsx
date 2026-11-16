@@ -83,23 +83,6 @@ export default function LatestEpisodesSlider() {
     fetchLatest();
   }, []);
 
-  // ── Auto-advance timer ───────────────────────────────────────────────────
-  const startTimer = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
-      if (!isPaused) {
-        goNext();
-      }
-    }, SLIDE_INTERVAL);
-  }, [isPaused]); // eslint-disable-line
-
-  useEffect(() => {
-    if (slides.length > 1) startTimer();
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [slides.length, isPaused, startTimer]);
-
   const goNext = useCallback(() => {
     setAnimating("right");
     setTimeout(() => {
@@ -115,6 +98,23 @@ export default function LatestEpisodesSlider() {
       setAnimating(null);
     }, 300);
   }, [slides.length]);
+
+  // ── Auto-advance timer ───────────────────────────────────────────────────
+  const startTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      if (!isPaused) {
+        goNext();
+      }
+    }, SLIDE_INTERVAL);
+  }, [isPaused, goNext]);
+
+  useEffect(() => {
+    if (slides.length > 1) startTimer();
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [slides.length, isPaused, startTimer]);
 
   const goTo = (idx: number) => {
     if (idx === current) return;

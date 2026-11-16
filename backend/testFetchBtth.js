@@ -1,3 +1,4 @@
+// @ts-nocheck
 const axios = require('axios');
 axios.get('https://donghuafun.com/index.php/vod/search.html?wd=Battle', {
   headers: { 'User-Agent': 'Mozilla/5.0' }
