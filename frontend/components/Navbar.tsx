@@ -2,7 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   Menu,
@@ -17,6 +17,9 @@ import {
   Sparkles,
   Heart,
   ChevronRight,
+  ChevronDown,
+  Shield,
+  LayoutDashboard,
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -50,9 +53,11 @@ const MOBILE_BOTTOM_NAV = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [results, setResults] = useState<any[]>([]);
@@ -68,6 +73,20 @@ export default function Navbar() {
     } catch {}
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Close user dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest("#user-menu-dropdown")) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    if (isUserMenuOpen) {
+      document.addEventListener("click", handleClickOutside);
+    }
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [isUserMenuOpen]);
 
   // Lock background scrolling when full-screen mobile menu is open
   useEffect(() => {
@@ -109,8 +128,14 @@ export default function Navbar() {
       localStorage.removeItem("token");
     } catch {}
     setUser(null);
+    setIsUserMenuOpen(false);
     setIsMobileMenuOpen(false);
+    if (pathname.startsWith("/admin")) {
+      router.push("/");
+    }
   };
+
+  const displayName = user ? (user.name || user.username || user.email?.split("@")[0] || "User") : "";
 
   return (
     <>
@@ -209,31 +234,115 @@ export default function Navbar() {
               )}
             </div>
 
-            {/* Right: Info Links (Desktop) */}
-            <div className="hidden lg:flex items-center gap-2 flex-shrink-0">
-              {TOP_LINKS.map((link, i) => (
-                <span key={link.href} className="flex items-center">
-                  <Link
-                    href={link.href}
-                    className="text-gray-400 hover:text-white transition-colors text-xs px-1.5 py-1 whitespace-nowrap font-medium"
-                  >
-                    {link.label}
-                  </Link>
-                  {i < TOP_LINKS.length - 1 && <span className="text-white/20 text-xs ml-1.5">|</span>}
-                </span>
-              ))}
-              <span className="text-white/20 text-xs mx-1">|</span>
+            {/* Right: Info Links & User Menu (Desktop / Tablet) */}
+            <div className="hidden md:flex items-center gap-2 flex-shrink-0">
+              <div className="hidden lg:flex items-center gap-2">
+                {TOP_LINKS.map((link, i) => (
+                  <span key={link.href} className="flex items-center">
+                    <Link
+                      href={link.href}
+                      className="text-gray-400 hover:text-white transition-colors text-xs px-1.5 py-1 whitespace-nowrap font-medium"
+                    >
+                      {link.label}
+                    </Link>
+                    {i < TOP_LINKS.length - 1 && <span className="text-white/20 text-xs ml-1.5">|</span>}
+                  </span>
+                ))}
+                <span className="text-white/20 text-xs mx-1">|</span>
+              </div>
+
               {user ? (
-                <Link
-                  href={user.role === "admin" ? "/admin" : "/history"}
-                  className="flex items-center gap-1 text-[#ffd175] hover:text-[#ffde9c] transition-colors text-xs px-1.5 py-1 font-bold whitespace-nowrap"
-                >
-                  <User size={13} /> {user.username}
-                </Link>
+                <div className="relative" id="user-menu-dropdown">
+                  <button
+                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    className="flex items-center gap-2 py-1.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all cursor-pointer select-none"
+                    aria-label="User menu"
+                  >
+                    <div
+                      className={cn(
+                        "w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-sm",
+                        user.role === "admin"
+                          ? "bg-gradient-to-br from-amber-400 to-[#ffd175] text-black"
+                          : "bg-gradient-to-br from-[#00cc4c] to-emerald-400 text-black"
+                      )}
+                    >
+                      {displayName[0]?.toUpperCase() || "U"}
+                    </div>
+                    <span className="text-xs font-bold max-w-[130px] truncate text-gray-200">
+                      {displayName}
+                    </span>
+                    <ChevronDown
+                      size={13}
+                      className={cn("text-gray-400 transition-transform duration-200", isUserMenuOpen && "rotate-180")}
+                    />
+                  </button>
+
+                  {/* Dropdown Menu */}
+                  {isUserMenuOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-60 bg-[#14161f] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-[70] backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150">
+                      {/* User Info Header */}
+                      <div className="p-3.5 border-b border-white/5 bg-white/[0.02]">
+                        <p className="text-xs font-bold text-white truncate">{displayName}</p>
+                        <p className="text-[11px] text-gray-400 truncate mt-0.5">{user.email}</p>
+                        <div className="mt-2">
+                          {user.role === "admin" ? (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#ffd175]/15 text-[#ffd175] border border-[#ffd175]/30">
+                              <Shield size={10} /> Administrator
+                            </span>
+                          ) : (
+                            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-gray-300">
+                              Member
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Menu Links */}
+                      <div className="p-1.5 flex flex-col gap-0.5">
+                        {user.role === "admin" && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#ffd175] hover:bg-[#ffd175]/10 transition-colors"
+                          >
+                            <LayoutDashboard size={14} />
+                            <span>Control Panel</span>
+                          </Link>
+                        )}
+                        <Link
+                          href="/history"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                        >
+                          <Clock size={14} className="text-gray-400" />
+                          <span>Watch History</span>
+                        </Link>
+                        <Link
+                          href="/bookmarks"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                        >
+                          <Bookmark size={14} className="text-gray-400" />
+                          <span>Saved Bookmarks</span>
+                        </Link>
+
+                        <div className="border-t border-white/5 my-1" />
+
+                        <button
+                          onClick={handleLogout}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer text-left"
+                        >
+                          <LogOut size={14} />
+                          <span>Log Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <Link
                   href="/login"
-                  className="flex items-center gap-1 text-[#00cc4c] hover:text-[#00a63e] transition-colors text-xs px-2 py-1 font-bold whitespace-nowrap bg-white/5 hover:bg-white/10 rounded-lg border border-white/10"
+                  className="flex items-center gap-1.5 text-[#00cc4c] hover:text-[#00e655] transition-colors text-xs px-3 py-1.5 font-bold whitespace-nowrap bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 shadow-sm"
                 >
                   <User size={13} /> Login
                 </Link>
@@ -379,11 +488,18 @@ export default function Navbar() {
               {user ? (
                 <div className="bg-[#181a22] border border-white/10 rounded-2xl p-4 flex items-center justify-between shadow-lg">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#00cc4c]/20 border border-[#00cc4c]/40 flex items-center justify-center text-[#00cc4c] font-black text-sm">
-                      {user.username ? user.username[0].toUpperCase() : "U"}
+                    <div
+                      className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center font-black text-sm",
+                        user.role === "admin"
+                          ? "bg-[#ffd175] text-black"
+                          : "bg-[#00cc4c] text-black"
+                      )}
+                    >
+                      {displayName[0]?.toUpperCase() || "U"}
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-bold text-sm text-white">{user.username}</span>
+                      <span className="font-bold text-sm text-white">{displayName}</span>
                       <span className="text-[10px] text-[#ffd175] font-semibold uppercase tracking-wider">
                         {user.role === "admin" ? "Administrator" : "Member"}
                       </span>
@@ -394,9 +510,9 @@ export default function Navbar() {
                       <Link
                         href="/admin"
                         onClick={() => setIsMobileMenuOpen(false)}
-                        className="text-xs font-bold text-black bg-[#ffd175] px-2.5 py-1 rounded-lg"
+                        className="text-xs font-bold text-black bg-[#ffd175] hover:bg-[#ffde9c] px-2.5 py-1.5 rounded-lg flex items-center gap-1"
                       >
-                        Admin
+                        <LayoutDashboard size={13} /> Panel
                       </Link>
                     )}
                     <button
