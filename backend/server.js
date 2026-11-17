@@ -110,6 +110,16 @@ app.use('/api/comments', require('./routes/commentRoutes'));
 // Dailymotion sync endpoints (trigger + status + token-test)
 app.use('/api/sync',     require('./routes/sync'));
 
+// ── Root welcome route ────────────────────────────────────────────────────────
+app.get('/', (req, res) => {
+  res.json({
+    name: 'Anime Iconic API',
+    status: 'online',
+    message: 'Backend is running smoothly!',
+    health: '/api/health',
+  });
+});
+
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
   const uri = process.env.MONGODB_URI || process.env.MONGO_URI || '';
