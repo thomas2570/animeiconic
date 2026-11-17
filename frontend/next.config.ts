@@ -175,7 +175,7 @@ const nextConfig: NextConfig = {
     root: '.',
   },
   async rewrites() {
-    const backend = process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL;
+    const backend = process.env.BACKEND_URL || process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL;
     if (backend && !backend.startsWith('/')) {
       const base = backend.replace(/\/api\/?$/, '');
       return [
