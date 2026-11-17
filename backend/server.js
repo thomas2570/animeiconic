@@ -60,7 +60,9 @@ const connectDB = async () => {
   }
 
   cachedPromise = mongoose.connect(uri, {
+    maxPoolSize: 10,
     serverSelectionTimeoutMS: 8000,
+    socketTimeoutMS: 45000,
   }).then((m) => {
     lastDbError = null;
     console.log('✅  MongoDB Connected');

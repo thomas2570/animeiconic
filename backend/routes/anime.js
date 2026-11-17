@@ -235,7 +235,8 @@ router.get('/schedule', async (req, res) => {
 // @desc    Get single anime by slug
 router.get('/:slug', async (req, res) => {
   try {
-    const anime = await Anime.findOne({ slug: req.params.slug });
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+    const anime = await Anime.findOne({ slug: req.params.slug }).lean();
     if (!anime) return res.status(404).json({ message: 'Anime not found' });
     res.json(anime);
   } catch (error) {
@@ -247,7 +248,8 @@ router.get('/:slug', async (req, res) => {
 // @desc    Get single anime by ID
 router.get('/id/:id', async (req, res) => {
   try {
-    const anime = await Anime.findById(req.params.id);
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+    const anime = await Anime.findById(req.params.id).lean();
     if (!anime) return res.status(404).json({ message: 'Anime not found' });
     res.json(anime);
   } catch (error) {
@@ -259,12 +261,15 @@ router.get('/id/:id', async (req, res) => {
 // @desc    Get all episodes for an anime by slug (convenience endpoint)
 router.get('/:slug/episodes', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, s-maxage=180, stale-while-revalidate=900');
     const Episode = require('../models/Episode');
-    const anime = await Anime.findOne({ slug: req.params.slug });
+    const anime = await Anime.findOne({ slug: req.params.slug }).lean();
     if (!anime) return res.status(404).json({ message: 'Anime not found' });
 
     const episodes = await Episode.find({ animeId: anime._id })
-      .sort({ episodeNumber: 1 });
+      .select('title episodeNumber videoId thumbnail duration sources createdAt updatedAt')
+      .sort({ episodeNumber: 1 })
+      .lean();
 
     res.json({ anime, episodes });
   } catch (error) {

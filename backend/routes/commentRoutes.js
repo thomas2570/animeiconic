@@ -31,8 +31,10 @@ router.post('/', async (req, res) => {
 // @desc    Get all comments for an anime
 router.get('/anime/:animeId', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
     const comments = await Comment.find({ animeId: req.params.animeId })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     res.json(comments);
   } catch (error) {
     res.status(500).json({ message: 'Server error fetching anime comments' });
@@ -43,8 +45,10 @@ router.get('/anime/:animeId', async (req, res) => {
 // @desc    Get all comments for an episode
 router.get('/episode/:episodeId', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
     const comments = await Comment.find({ episodeId: req.params.episodeId })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     res.json(comments);
   } catch (error) {
     res.status(500).json({ message: 'Server error fetching episode comments' });

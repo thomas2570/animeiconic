@@ -157,7 +157,11 @@ router.get('/admin-list', async (req, res) => {
 // @desc    Get episodes for a specific anime
 router.get('/:animeId', async (req, res) => {
   try {
-    const episodes = await Episode.find({ animeId: req.params.animeId }).sort({ episodeNumber: 1 });
+    res.setHeader('Cache-Control', 'public, s-maxage=180, stale-while-revalidate=900');
+    const episodes = await Episode.find({ animeId: req.params.animeId })
+      .select('title episodeNumber videoId thumbnail duration sources createdAt updatedAt')
+      .sort({ episodeNumber: 1 })
+      .lean();
     res.json(episodes);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -168,13 +172,14 @@ router.get('/:animeId', async (req, res) => {
 // @desc    Get single episode by ID (supports Episode ID or Anime ID fallback)
 router.get('/single/:id', async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'public, s-maxage=180, stale-while-revalidate=900');
     let episode = null;
     const mongoose = require('mongoose');
     if (mongoose.Types.ObjectId.isValid(req.params.id)) {
-      episode = await Episode.findById(req.params.id);
+      episode = await Episode.findById(req.params.id).lean();
       if (!episode) {
         // Fallback: If passed an anime ID, get the latest episode for that anime
-        episode = await Episode.findOne({ animeId: req.params.id }).sort({ episodeNumber: -1 });
+        episode = await Episode.findOne({ animeId: req.params.id }).sort({ episodeNumber: -1 }).lean();
       }
     }
     if (!episode) return res.status(404).json({ message: 'Episode not found' });
