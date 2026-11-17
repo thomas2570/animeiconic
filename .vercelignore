@@ -1,0 +1,6 @@
+ld-ep-urls.txt
+scratch/
+.freebuff/
+.uix/
+*.log
+.git

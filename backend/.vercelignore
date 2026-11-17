@@ -1,0 +1,19 @@
+# Test & Scratch scripts
+test*.js
+analyze*.js
+check*.js
+fix*.js
+status*.js
+syncProgress.js
+scratch_catalog.html
+scratch/
+*.log
+
+# Data dumps
+donghuafun_posters.json
+found_posters.json
+
+# Env & git
+.env
+.env.local
+.git

@@ -1,0 +1,11 @@
+# Build cache & logs
+tsconfig.tsbuildinfo
+*.log
+*.md
+dedupeSchedule.js
+getSchedule.js
+
+# Env & git
+.env
+.env.local
+.git
