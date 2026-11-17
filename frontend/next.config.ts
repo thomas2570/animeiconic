@@ -174,6 +174,19 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: '.',
   },
+  async rewrites() {
+    const backend = process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL;
+    if (backend && !backend.startsWith('/')) {
+      const base = backend.replace(/\/api\/?$/, '');
+      return [
+        {
+          source: '/api/:path*',
+          destination: `${base}/api/:path*`,
+        },
+      ];
+    }
+    return [];
+  },
 };
 
 export default nextConfig;

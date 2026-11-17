@@ -12,18 +12,25 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+const path      = require('path');
+const dns       = require('dns');
+
+// Load environment variables from backend/.env or cwd
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 require('dotenv').config();
 
 const express   = require('express');
 const mongoose  = require('mongoose');
 const cors      = require('cors');
-const path      = require('path');
 
-const dns = require('dns');
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch {
-  // DNS override fallback
+// DNS override: Only needed on local Windows machines to bypass local ISP SRV blocks.
+// Cloud environments like Vercel/AWS Lambda have their own managed internal DNS.
+if (!process.env.VERCEL) {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch {
+    // DNS override fallback
+  }
 }
 
 const setupSyncCron = require('./cron/syncEpisodes');
@@ -37,34 +44,40 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
 // ── Database Connection ───────────────────────────────────────────────────────
-const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
-
 let lastDbError = null;
+let cachedPromise = null;
 
 const connectDB = async () => {
   if (mongoose.connection.readyState === 1) return mongoose.connection;
-  const uri = MONGO_URI;
+  if (cachedPromise) return cachedPromise;
+
+  const uri = process.env.MONGODB_URI || process.env.MONGO_URI;
   if (!uri) {
     const msg = 'MONGODB_URI environment variable is missing';
     lastDbError = msg;
     console.error('❌ ' + msg);
     throw new Error(msg);
   }
-  try {
-    await mongoose.connect(uri);
+
+  cachedPromise = mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 8000,
+  }).then((m) => {
     lastDbError = null;
     console.log('✅  MongoDB Connected');
-    return mongoose.connection;
-  } catch (err) {
+    return m.connection;
+  }).catch((err) => {
+    cachedPromise = null;
     const errorMsg = err instanceof Error ? err.message : String(err);
     lastDbError = errorMsg;
     console.error('❌  MongoDB Connection Error:', errorMsg);
     throw err;
-  }
+  });
+
+  return cachedPromise;
 };
 
 // Initial non-blocking connect attempt
-if (MONGO_URI) {
+if (process.env.MONGODB_URI || process.env.MONGO_URI) {
   connectDB().catch(() => {});
 }
 
