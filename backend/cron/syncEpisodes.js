@@ -89,37 +89,40 @@ const setupSyncCron = () => {
       }
     };
 
-    cron.schedule('35 9 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
-    cron.schedule('5 12 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('45 9 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('45 12 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
     cron.schedule('35 17 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
+    cron.schedule('45 19 * * *', runUnifiedSync, { timezone: 'Asia/Kolkata' });
 
-    console.log(`[Cron] ✅ Unified Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
+    console.log(`[Cron] ✅ Unified Auto-Sync scheduled — runs at 9:45 AM, 12:45 PM, 5:35 PM, and 7:45 PM IST`);
   } else {
     if (process.env.DONGHUAFUN_ENABLED === 'true') {
       const runDonghuaFunSync = () => {
         console.log(`\n[Cron] 🕐 Triggered DonghuaFun scheduled sync at ${new Date().toLocaleString()}`);
-        syncDonghuaFun({ maxAnime: Infinity }).catch((err) =>
+        syncDonghuaFun({ maxAnime: 60, maxPages: 3 }).catch((err) =>
           console.error('[Cron] ❌ Unhandled error in DonghuaFun sync:', err.message)
         );
       };
-      cron.schedule('35 9 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('5 12 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('45 9 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('45 12 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
       cron.schedule('35 17 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
-      console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
+      cron.schedule('45 19 * * *', runDonghuaFunSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaFun Auto-Sync scheduled — runs at 9:45 AM, 12:45 PM, 5:35 PM, and 7:45 PM IST`);
     }
 
     if (process.env.DONGHUAWORLD_ENABLED === 'true') {
       const runDonghuaWorldSync = () => {
         console.log(`\n[Cron] 🕐 Triggered DonghuaWorld scheduled sync at ${new Date().toLocaleString()}`);
-        syncDonghuaWorld({ maxAnime: Infinity })
+        syncDonghuaWorld({ maxAnime: 60, maxPages: 3 })
           .catch((err) =>
             console.error('[Cron] ❌ Unhandled error in DonghuaWorld sync:', err.message)
           );
       };
-      cron.schedule('35 9 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
-      cron.schedule('5 12 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('45 9 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      cron.schedule('45 12 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
       cron.schedule('35 17 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
-      console.log(`[Cron] ✅ DonghuaWorld Auto-Sync scheduled — runs at 9:35 AM, 12:05 PM, and 5:35 PM`);
+      cron.schedule('45 19 * * *', runDonghuaWorldSync, { timezone: 'Asia/Kolkata' });
+      console.log(`[Cron] ✅ DonghuaWorld Auto-Sync scheduled — runs at 9:45 AM, 12:45 PM, 5:35 PM, and 7:45 PM IST`);
     }
   }
 
