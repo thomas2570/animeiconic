@@ -11,7 +11,7 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Anime Iconic - Watch Donghua Online Free",
   description: "Watch donghua anime online free with English episode guides, rankings, and release updates. No files stored on this server — all videos embedded from the internet.",
-  referrer: "no-referrer",
+  referrer: "origin-when-cross-origin",
 };
 
 export default function RootLayout({

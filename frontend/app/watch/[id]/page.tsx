@@ -337,6 +337,7 @@ export default function WatchPage() {
                       className="w-full h-full"
                       allowFullScreen
                       allow="autoplay; fullscreen; picture-in-picture; web-share"
+                      referrerPolicy="origin-when-cross-origin"
                     />
                   );
                 }
@@ -358,6 +359,7 @@ export default function WatchPage() {
                       className="w-full h-full"
                       allowFullScreen
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="origin-when-cross-origin"
                     />
                   );
                 }
