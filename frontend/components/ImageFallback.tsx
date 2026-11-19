@@ -35,9 +35,9 @@ export default function ImageFallback() {
       img.onerror = null;                    // stop retry loops
       img.src = FALLBACK_SRC;
     };
-    // non-capture phase allows React component onError handlers to attempt source fallbacks first
-    document.addEventListener("error", handler);
-    return () => document.removeEventListener("error", handler);
+    // Image load errors do NOT bubble up the DOM tree; they MUST be caught in the capture phase
+    document.addEventListener("error", handler, true);
+    return () => document.removeEventListener("error", handler, true);
   }, []);
 
   return null;

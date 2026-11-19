@@ -90,6 +90,7 @@ export default function Sidebar() {
                       fill
                       className="object-cover group-hover/item:scale-108 transition-transform"
                       unoptimized
+                      referrerPolicy="no-referrer"
                       sizes="40px"
                     />
                   </div>

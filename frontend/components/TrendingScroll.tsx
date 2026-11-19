@@ -87,6 +87,7 @@ export default function TrendingScroll() {
                 fill
                 className="object-cover group-hover/card:scale-108 transition-transform duration-500"
                 unoptimized
+                referrerPolicy="no-referrer"
                 sizes="(max-width: 640px) 125px, (max-width: 768px) 160px, 200px"
               />
 

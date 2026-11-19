@@ -246,6 +246,7 @@ export default function DaySchedule({ initialDay, showAllLink = true }: DaySched
                       fill
                       className="object-cover group-hover:scale-106 transition-transform duration-500"
                       unoptimized
+                      referrerPolicy="no-referrer"
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 160px"
                     />
 

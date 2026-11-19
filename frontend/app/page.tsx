@@ -139,6 +139,7 @@ export default function Home() {
                             fill
                             className="object-cover group-hover:scale-108 transition-transform duration-500"
                             unoptimized
+                            referrerPolicy="no-referrer"
                             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 220px"
                           />
                           
