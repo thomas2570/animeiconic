@@ -2,12 +2,14 @@ name: Donghua Auto Crawler
 
 on:
   schedule:
-    # 04:05 UTC = 09:35 AM IST
-    - cron: '5 4 * * *'
-    # 06:35 UTC = 12:05 PM IST
-    - cron: '35 6 * * *'
-    # 12:05 UTC = 05:35 PM IST
-    - cron: '5 12 * * *'
+    # 02:15 UTC = 07:45 AM IST (Morning releases)
+    - cron: '15 2 * * *'
+    # 06:15 UTC = 11:45 AM IST (Mid-day releases)
+    - cron: '15 6 * * *'
+    # 10:15 UTC = 03:45 PM IST (Afternoon releases)
+    - cron: '15 10 * * *'
+    # 14:15 UTC = 07:45 PM IST (Evening releases)
+    - cron: '15 14 * * *'
   workflow_dispatch: # Allows you to click 'Run workflow' manually from GitHub anytime!
 
 concurrency:
@@ -17,7 +19,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Repository

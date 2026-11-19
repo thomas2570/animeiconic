@@ -248,11 +248,11 @@ const parseEpLabel = (label) => {
  * @param {number} typeId
  * @returns {Promise<number[]>} vod ids
  */
-const getCatalog = async (base, typeId) => {
+const getCatalog = async (base, typeId, maxPages = 20) => {
   const ids = [];
   const seen = new Set();
 
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const pageUrl = page === 1
       ? `${base}/index.php/vod/type/id/${typeId}.html`
       : `${base}/index.php/vod/type/id/${typeId}/page/${page}.html`;
@@ -813,7 +813,7 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * @param {number} [options.maxAnime=Infinity]  Ceiling on anime to process
  * @returns {Promise<object>} stats
  */
-const syncDonghuaFun = async ({ maxAnime = Infinity } = {}) => {
+const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 3 } = {}) => {
   const stats = {
     anime: 0, totalAnime: 0, episodes: 0,
     added: 0, matched: 0, skipped: 0, errors: 0,
@@ -836,10 +836,10 @@ const syncDonghuaFun = async ({ maxAnime = Infinity } = {}) => {
   try {
     console.log('\n' + '─'.repeat(60));
     console.log(`[DonghuaFunService] Sync started at ${new Date().toLocaleString()}`);
-    console.log(`[DonghuaFunService] Source: ${base} | Type: ${typeId} | Max anime: ${maxAnime}`);
+    console.log(`[DonghuaFunService] Source: ${base} | Type: ${typeId} | Max pages: ${maxPages} | Max anime: ${maxAnime}`);
     console.log('─'.repeat(60));
 
-    const ids = await getCatalog(base, typeId);
+    const ids = await getCatalog(base, typeId, maxPages);
     const toProcess = ids.slice(0, maxAnime);
     stats.totalAnime = toProcess.length;
     console.log(`[DonghuaFunService] Catalog: ${ids.length} anime found — importing ${toProcess.length}`);

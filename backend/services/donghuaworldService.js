@@ -96,11 +96,11 @@ const fetchWithRetry = async (url, { attempts = 3 } = {}) => {
  * @param {string} base
  * @returns {Promise<string[]>} anime detail URLs
  */
-const getCatalog = async (base) => {
+const getCatalog = async (base, maxPages = MAX_CATALOG_PAGES) => {
   const urls = [];
   const seen = new Set();
 
-  for (let page = 1; page <= MAX_CATALOG_PAGES; page++) {
+  for (let page = 1; page <= maxPages; page++) {
     const pageUrl = page === 1
       ? `${base}/anime/?status=&type=&order=update`
       : `${base}/anime/page/${page}/`;
@@ -395,7 +395,7 @@ const processAnime = async (base, url, allAnime, stats) => {
  * @param {number} [options.maxAnime=Infinity]  Ceiling on anime to process
  * @returns {Promise<object>} stats
  */
-const syncDonghuaWorld = async ({ maxAnime = Infinity } = {}) => {
+const syncDonghuaWorld = async ({ maxAnime = Infinity, maxPages = 3 } = {}) => {
   const stats = {
     anime: 0, totalAnime: 0, episodes: 0,
     added: 0, matched: 0, skipped: 0, errors: 0,
@@ -417,7 +417,7 @@ const syncDonghuaWorld = async ({ maxAnime = Infinity } = {}) => {
   try {
     console.log('\n' + '─'.repeat(60));
     console.log(`[DonghuaWorldService] Sync started at ${new Date().toLocaleString()}`);
-    console.log(`[DonghuaWorldService] Source: ${base} | Max anime: ${maxAnime}`);
+    console.log(`[DonghuaWorldService] Source: ${base} | Max pages: ${maxPages} | Max anime: ${maxAnime}`);
     console.log('─'.repeat(60));
 
     // Preload all anime + their episode numbers once — used for fuzzy matching.
@@ -430,7 +430,7 @@ const syncDonghuaWorld = async ({ maxAnime = Infinity } = {}) => {
       a.episodeNumbers = epsByAnime.get(a._id.toString()) || [];
     });
 
-    const urls = await getCatalog(base);
+    const urls = await getCatalog(base, maxPages);
     const toProcess = urls.slice(0, maxAnime);
     stats.totalAnime = toProcess.length;
     console.log(`[DonghuaWorldService] Catalog: ${urls.length} anime found — importing ${toProcess.length}`);

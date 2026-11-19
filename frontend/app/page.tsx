@@ -41,9 +41,11 @@ export default function Home() {
 
         // Combine Today + Yesterday:
         // Today's episodes come first, followed by Yesterday's episodes.
-        // STRICT RULE: No episodes older than yesterday are ever shown.
         const dailySlides = [...todayItems, ...yesterdayItems];
-        setHeroSlides(dailySlides);
+        // If dailySlides has sufficient episodes, show them; otherwise fallback to the most recent releases
+        // so the slider is always filled with the freshest content regardless of timezone.
+        const finalSlides = dailySlides.length >= 4 ? dailySlides : items.slice(0, 15);
+        setHeroSlides(finalSlides);
       } catch (error) {
         console.error("Error fetching latest releases:", error);
       } finally {

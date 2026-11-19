@@ -82,8 +82,8 @@ const setupSyncCron = () => {
     const runUnifiedSync = async () => {
       console.log(`\n[Cron] 🕐 Triggered Unified Sync at ${new Date().toLocaleString()}`);
       try {
-        await syncDonghuaFun({ maxAnime: Infinity });
-        await syncDonghuaWorld({ maxAnime: Infinity });
+        await syncDonghuaFun({ maxAnime: 60, maxPages: 3 });
+        await syncDonghuaWorld({ maxAnime: 60, maxPages: 3 });
       } catch (err) {
         console.error('[Cron] ❌ Unhandled error in unified sync:', err.message);
       }
@@ -132,8 +132,8 @@ const setupSyncCron = () => {
     console.log('[Cron] 🚀 Running initial Unified sync on startup...');
     (async () => {
       try {
-        await syncDonghuaFun({ maxAnime: Infinity });
-        await syncDonghuaWorld({ maxAnime: Infinity });
+        await syncDonghuaFun({ maxAnime: 60, maxPages: 3 });
+        await syncDonghuaWorld({ maxAnime: 60, maxPages: 3 });
       } catch (err) {
         console.error('[Cron] ❌ Unhandled error in initial unified sync:', err.message);
       }

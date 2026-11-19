@@ -22,6 +22,12 @@ mongoose
   .then(async () => {
     console.log('✅ MongoDB Connected successfully.');
 
+    const isFullSync = process.env.FULL_SYNC === 'true';
+    const maxPages = isFullSync ? 20 : parseInt(process.env.SYNC_MAX_PAGES || '3', 10);
+    const maxAnime = isFullSync ? Infinity : parseInt(process.env.SYNC_MAX_ANIME || '60', 10);
+
+    console.log(`ℹ️ Mode: ${isFullSync ? 'FULL CATALOG SYNC' : 'INCREMENTAL QUICK SYNC'} (Pages: ${maxPages}, Max Anime: ${maxAnime})`);
+
     // 1. Dailymotion Sync (if channel provided)
     if (process.env.DM_CHANNEL) {
       try {
@@ -37,7 +43,7 @@ mongoose
     if (process.env.DONGHUAFUN_ENABLED !== 'false') {
       try {
         console.log('\n[2/3] 🎬 Syncing DonghuaFun Catalog...');
-        await syncDonghuaFun({ maxAnime: Infinity });
+        await syncDonghuaFun({ maxAnime, maxPages });
         console.log('✅ DonghuaFun Sync complete.');
       } catch (err) {
         console.error('⚠️ DonghuaFun Sync warning:', err.message);
@@ -48,7 +54,7 @@ mongoose
     if (process.env.DONGHUAWORLD_ENABLED !== 'false') {
       try {
         console.log('\n[3/3] 🌐 Syncing DonghuaWorld Catalog...');
-        await syncDonghuaWorld({ maxAnime: Infinity });
+        await syncDonghuaWorld({ maxAnime, maxPages });
         console.log('✅ DonghuaWorld Sync complete.');
       } catch (err) {
         console.error('⚠️ DonghuaWorld Sync warning:', err.message);
