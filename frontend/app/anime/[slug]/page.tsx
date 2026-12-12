@@ -8,6 +8,7 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import CommentSection from "@/components/CommentSection";
+import ShareModal, { triggerSmartShare } from "@/components/ShareModal";
 
 export default function AnimeDetail() {
   const { slug } = useParams();
@@ -16,6 +17,7 @@ export default function AnimeDetail() {
   const [loading, setLoading] = useState(true);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -179,7 +181,16 @@ export default function AnimeDetail() {
                 <span>{isBookmarked ? "Bookmarked" : "Add to List"}</span>
               </button>
               <button
-                onClick={() => navigator.clipboard?.writeText(window.location.href)}
+                onClick={() =>
+                  triggerSmartShare(
+                    {
+                      title: anime.title,
+                      text: `Watch ${anime.title} online free on Anime Iconic!`,
+                      url: window.location.href,
+                    },
+                    () => setShareOpen(true)
+                  )
+                }
                 aria-label="Share"
                 className="bg-white/5 hover:bg-white/10 text-white p-2.5 sm:p-3 rounded-xl transition-all border border-white/10 cursor-pointer active:scale-95"
               >
@@ -246,6 +257,14 @@ export default function AnimeDetail() {
           <CommentSection animeId={anime._id} />
         </div>
       </div>
+
+      <ShareModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={anime.title}
+        text={`Watch ${anime.title} (All Episodes) online free on Anime Iconic!`}
+        url={typeof window !== "undefined" ? window.location.href : ""}
+      />
     </div>
   );
 }

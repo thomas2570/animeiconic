@@ -22,6 +22,7 @@ import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 import CommentSection from "@/components/CommentSection";
+import ShareModal, { triggerSmartShare } from "@/components/ShareModal";
 
 function HlsVideo({ src, poster }: { src: string; poster?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -79,6 +80,7 @@ export default function WatchPage() {
   const [activeSource, setActiveSource] = useState(0);
   const [epSearch, setEpSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  const [shareOpen, setShareOpen] = useState(false);
 
   const activeEpRef = useRef<HTMLAnchorElement>(null);
   const episodeListRef = useRef<HTMLDivElement>(null);
@@ -426,9 +428,16 @@ export default function WatchPage() {
               <Heart size={15} /> Favorites
             </button>
             <button
-              onClick={() => {
-                navigator.clipboard?.writeText(window.location.href);
-              }}
+              onClick={() =>
+                triggerSmartShare(
+                  {
+                    title: `${anime.title} Episode ${episode.episodeNumber}`,
+                    text: `Watch ${anime.title} Episode ${episode.episodeNumber} online free on Anime Iconic!`,
+                    url: window.location.href,
+                  },
+                  () => setShareOpen(true)
+                )
+              }
               className="flex items-center gap-1.5 font-bold text-gray-400 hover:text-[#00cc4c] transition-colors cursor-pointer"
             >
               <Share2 size={15} /> Share
@@ -606,6 +615,14 @@ export default function WatchPage() {
       <div className="w-full lg:hidden">
         <CommentSection episodeId={episode._id} />
       </div>
+
+      <ShareModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={`${anime.title} Episode ${episode.episodeNumber}`}
+        text={`Watch ${anime.title} Episode ${episode.episodeNumber} online free on Anime Iconic!`}
+        url={typeof window !== "undefined" ? window.location.href : ""}
+      />
     </div>
   );
 }
