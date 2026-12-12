@@ -17,6 +17,8 @@ import {
   Film,
   Search,
   ArrowUpDown,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -48,7 +50,9 @@ function HlsVideo({ src, poster }: { src: string; poster?: string }) {
         video.src = src; // last resort
         return;
       }
-      hls = new Hls();
+      hls = new Hls({
+        capLevelToPlayerSize: false,
+      });
       hls.loadSource(src);
       hls.attachMedia(video);
       video.play().catch(() => {});
@@ -81,7 +85,9 @@ export default function WatchPage() {
   const [epSearch, setEpSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [shareOpen, setShareOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const playerContainerRef = useRef<HTMLDivElement>(null);
   const activeEpRef = useRef<HTMLAnchorElement>(null);
   const episodeListRef = useRef<HTMLDivElement>(null);
 
@@ -125,6 +131,60 @@ export default function WatchPage() {
   useEffect(() => {
     setActiveSource(0);
   }, [episode?._id]);
+
+  // Auto-lock landscape orientation on mobile when entering fullscreen (even if phone Auto-Rotate is OFF)
+  useEffect(() => {
+    const handleFullscreenChange = async () => {
+      const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+      const active = Boolean(fsEl);
+      setIsFullscreen(active);
+      try {
+        const orientation = screen.orientation as any;
+        if (active && orientation?.lock) {
+          await orientation.lock("landscape");
+        } else if (!active && orientation?.unlock) {
+          orientation.unlock();
+        }
+      } catch {
+        // Browsers like iOS Safari or desktop may reject orientation.lock — ignore safely
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreenRotate = async () => {
+    const el = playerContainerRef.current as any;
+    if (!el) return;
+    const fsEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
+
+    try {
+      if (!fsEl) {
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+        try {
+          await (screen.orientation as any)?.lock?.("landscape");
+        } catch {
+          // ignore if unsupported
+        }
+      } else {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if ((document as any).webkitExitFullscreen) await (document as any).webkitExitFullscreen();
+        try {
+          (screen.orientation as any)?.unlock?.();
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore fullscreen errors
+    }
+  };
 
   // When episode changes, make sure page window is at top so video is front and center
   useEffect(() => {
@@ -265,7 +325,10 @@ export default function WatchPage() {
       {/* ── Main Player Section (Left Column) ─────────────────────────────────── */}
       <div className="flex-1 w-full min-w-0 flex flex-col gap-3 sm:gap-4">
         {/* Video Player Box */}
-        <div className="aspect-video w-full bg-black rounded-xl overflow-hidden border border-white/10 shadow-2xl relative group">
+        <div
+          ref={playerContainerRef}
+          className="aspect-video w-full bg-black rounded-xl overflow-hidden border border-white/10 shadow-2xl relative group"
+        >
           {sources.length === 0 ? (
             <div className="w-full h-full flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-gradient-to-b from-[#18191c] to-[#0d0e10]">
               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-2">
@@ -286,6 +349,18 @@ export default function WatchPage() {
             </div>
           ) : (
             <>
+              {/* Top-right Fullscreen + Landscape Rotate button (works even when phone Auto-Rotate is OFF) */}
+              <button
+                type="button"
+                onClick={toggleFullscreenRotate}
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
+                className="absolute top-2 right-2 z-20 p-1.5 sm:px-2.5 sm:py-1 rounded-md bg-black/75 hover:bg-[#00cc4c] text-white hover:text-black border border-white/20 backdrop-blur-md transition-all flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                <span className="hidden sm:inline">{isFullscreen ? "Exit" : "Full"}</span>
+              </button>
+
               {/* In-player top-left Server tabs: Compact, sleek, touch-friendly, doesn't block video */}
               {sources.length > 1 && (
                 <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-auto">
