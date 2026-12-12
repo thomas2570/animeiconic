@@ -552,6 +552,9 @@ const findOrCreateAnime = async (info) => {
     if (info.actors && info.actors.length) {
       updates.actors = info.actors;
     }
+    if (info.status === 'Completed' && anime.status !== 'Completed') {
+      updates.status = 'Completed';
+    }
     // Always keep the donghuafunId up to date
     if (info.donghuafunId && anime.donghuafunId !== info.donghuafunId) {
       updates.donghuafunId = info.donghuafunId;

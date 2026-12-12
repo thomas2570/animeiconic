@@ -79,18 +79,21 @@ const DONGHUAFUN_SCHEDULE = {
   ],
   "Tuesday": [
     "Spirit Realm Walker",
-    "Gu An",
+    "Shrouding the Heavens",
     "A Will Eternal Season 4",
-    "Aliens Among Immortals",
+    "Swallowed star",
+    "Gu An",
     "Ascendants of the Nine Suns",
-    "Swallowed star"
+    "Aliens Among Immortals"
   ],
   "Wednesday": [
-    "Big Brother",
     "A Will Eternal Season 4",
+    "Big Brother",
     "The Supreme Dantian",
-    "Slay the Gods Season 2",
+    "Urban Miracle Doctor",
     "Raised by Demons: Panda Li",
+    "Under the Gate",
+    "Slay the Gods Season 2",
     "Shrouding the Heavens",
     "Peerless battle spirit"
   ],
@@ -98,38 +101,49 @@ const DONGHUAFUN_SCHEDULE = {
     "Jade Dynasty Season 4",
     "Oriental Martial Academy",
     "Against the Gods",
-    "My Tomb Can Nourish Cultivation",
-    "Ever Night",
-    "Alchemy Supreme",
+    "Spirit Realm Walker",
     "Big Brother",
-    "Peerless battle spirit"
+    "Primeval Overlord",
+    "Asura Season 2",
+    "Perfect World",
+    "Alchemy Supreme",
+    "My Tomb Can Nourish Cultivation",
+    "Peerless battle spirit",
+    "Slay the Gods Season 2",
+    "Ever Night"
   ],
   "Friday": [
     "Soul Land 2 The Peerless Tang Clan",
-    "The Great Ruler",
-    "The Great Ruler: Chibi Version",
     "The Demon hunter",
+    "The Great Ruler",
+    "Dao of the Bizarre Immortal",
+    "Jade Dynasty Season 4",
+    "The Great Ruler: Chibi Version",
     "Lingwu Continent",
+    "Divine Love 2",
     "Perfect World",
     "Stay Low Profile, Sect Chief",
-    "Divine Love 2"
+    "My Junior Uncle Cannot Be This Strong",
+    "Heaven Sealing Contract"
   ],
   "Saturday": [
-    "Battle Through the Heavens Season 5",
-    "A Good Day to Ascend",
-    "A Mortal's Journey to Immortality",
+    "Martial Universe Season 7",
+    "Dao of the Bizarre Immortal",
+    "Soul Land 2 The Peerless Tang Clan",
     "Beyond Time’s Gaze",
+    "A Good Day to Ascend",
     "The Eternal Supreme : Li Yunxiao",
-    "Soul Land 2 The Peerless Tang Clan"
+    "My Junior Uncle Cannot Be This Strong"
   ],
   "Sunday": [
     "Renegade Immortal",
-    "Golden Curse",
     "Tales of Herding Gods",
-    "Urban Miracle Doctor",
+    "Beyond Time’s Gaze",
+    "Golden Curse",
     "Primeval Overlord",
-    "In Search of Gods",
-    "Memory Management Bureau"
+    "Urban Miracle Doctor",
+    "Memory Management Bureau",
+    "In Search of Gods"
   ]
 };
 
@@ -155,7 +169,9 @@ router.get('/schedule', async (req, res) => {
       .lean();
 
     const animeMap = new Map();
+    const animeById = new Map();
     for (const a of allDbAnimes) {
+      animeById.set(a._id.toString(), a);
       if (a.title) animeMap.set(a.title.toLowerCase().trim(), a);
     }
 
@@ -174,30 +190,48 @@ router.get('/schedule', async (req, res) => {
     for (const [day, titles] of Object.entries(DONGHUAFUN_SCHEDULE)) {
       for (const title of titles) {
         const found = findAnime(title);
-        if (found) {
+        // Completed donghua belong in A-Z List, not the weekly airing schedule
+        if (found && found.status !== 'Completed') {
           matchedAnimeIds.push(found._id);
           animeByScheduleTitle.set(title, found);
         }
       }
     }
 
-    // 2. Fetch latest episode for each matched anime in 1 single aggregation
-    const latestEps = await Episode.aggregate([
-      { $match: { animeId: { $in: matchedAnimeIds } } },
-      { $sort: { animeId: 1, episodeNumber: -1 } },
-      {
-        $group: {
-          _id: '$animeId',
-          episodeId: { $first: '$_id' },
-          episodeNumber: { $first: '$episodeNumber' },
-          createdAt: { $first: '$createdAt' },
-          updatedAt: { $first: '$updatedAt' },
+    // 2. Fetch latest episode for each matched anime + auto-discover any Ongoing
+    //    anime that received a brand-new episode in the last 14 days
+    const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const [latestEps, recentEps] = await Promise.all([
+      Episode.aggregate([
+        { $match: { animeId: { $in: matchedAnimeIds } } },
+        { $sort: { animeId: 1, episodeNumber: -1 } },
+        {
+          $group: {
+            _id: '$animeId',
+            episodeId: { $first: '$_id' },
+            episodeNumber: { $first: '$episodeNumber' },
+            createdAt: { $first: '$createdAt' },
+            updatedAt: { $first: '$updatedAt' },
+          },
         },
-      },
+      ]),
+      Episode.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $sort: { episodeNumber: -1, createdAt: -1 } },
+        {
+          $group: {
+            _id: '$animeId',
+            episodeId: { $first: '$_id' },
+            episodeNumber: { $first: '$episodeNumber' },
+            createdAt: { $first: '$createdAt' },
+            updatedAt: { $first: '$updatedAt' },
+          },
+        },
+      ]),
     ]);
 
     const epMap = new Map();
-    for (const ep of latestEps) {
+    for (const ep of [...latestEps, ...recentEps]) {
       epMap.set(ep._id.toString(), {
         _id: ep.episodeId,
         episodeNumber: ep.episodeNumber,
@@ -207,18 +241,36 @@ router.get('/schedule', async (req, res) => {
     }
 
     const result = {};
+    const seenByDay = {};
     for (const [day, titles] of Object.entries(DONGHUAFUN_SCHEDULE)) {
       result[day] = [];
-      const seen = new Set();
+      seenByDay[day] = new Set();
       for (const title of titles) {
         const anime = animeByScheduleTitle.get(title);
-        if (anime && !seen.has(anime._id.toString())) {
-          seen.add(anime._id.toString());
+        if (anime && anime.status !== 'Completed' && !seenByDay[day].has(anime._id.toString())) {
+          seenByDay[day].add(anime._id.toString());
           result[day].push({
             anime,
             latestEpisode: epMap.get(anime._id.toString()) || null,
           });
         }
+      }
+    }
+
+    // Auto-include any Ongoing anime that aired a new episode in the last 14 days
+    for (const rep of recentEps) {
+      const anime = animeById.get(rep._id.toString());
+      if (!anime || anime.status === 'Completed') continue;
+      const day = new Date(rep.createdAt).toLocaleDateString('en-US', {
+        weekday: 'long',
+        timeZone: 'Asia/Kolkata',
+      });
+      if (result[day] && !seenByDay[day].has(anime._id.toString())) {
+        seenByDay[day].add(anime._id.toString());
+        result[day].push({
+          anime,
+          latestEpisode: epMap.get(anime._id.toString()) || null,
+        });
       }
     }
 

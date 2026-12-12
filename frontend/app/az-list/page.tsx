@@ -16,7 +16,7 @@ export default function AZListPage() {
   useEffect(() => {
     const fetch = async () => {
       try {
-        const { data } = await api.get("/anime?limit=300");
+        const { data } = await api.get("/anime?limit=500");
         setAnimeList(data.animeList || []);
       } catch (e) {
         console.error(e);
@@ -113,7 +113,9 @@ export default function AZListPage() {
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 180px"
                 />
                 <div className="absolute top-1.5 left-1.5 z-10">
-                  <span className="text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase bg-[#00cc4c] text-black">
+                  <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase ${
+                    anime.status === "Completed" ? "bg-red-600 text-white" : "bg-[#00cc4c] text-black"
+                  }`}>
                     {anime.status || "Ongoing"}
                   </span>
                 </div>
