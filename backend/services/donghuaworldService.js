@@ -346,13 +346,15 @@ const processAnime = async (base, url, allAnime, stats) => {
 
   stats.episodes += detail.episodes.length;
 
-  // Process newest-first; stop early when we already have this source on every
-  // remaining episode (incremental syncs become very cheap).
+  // Preload all existing episode numbers that already have SOURCE_LABEL in ONE query
+  const existingEps = await Episode.find({
+    animeId: anime._id,
+    'sources.label': SOURCE_LABEL,
+  }).select('episodeNumber').lean();
+  const hasDwSet = new Set(existingEps.map((e) => e.episodeNumber));
+
   for (const ep of detail.episodes) {
-    const existing = await Episode.findOne({ animeId: anime._id, episodeNumber: ep.epNumber })
-      .select('sources')
-      .lean();
-    if (existing && (existing.sources || []).some((s) => s.label === SOURCE_LABEL)) {
+    if (hasDwSet.has(ep.epNumber)) {
       stats.skipped++;
       continue;
     }

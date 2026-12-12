@@ -655,7 +655,7 @@ const upsertEpisode = async ({ anime, epNumber, label, source, stats }) => {
  * @param {number} id
  * @param {object} stats
  */
-const processAnime = async (base, id, stats) => {
+const processAnime = async (base, id, stats, { skipExisting = false } = {}) => {
   const detail = await scrapeAnimeDetail(base, id);
   if (!detail) {
     stats.errors++;
@@ -719,15 +719,42 @@ const processAnime = async (base, id, stats) => {
   });
   const maxNid = Math.max(...Object.values(nidToEp).map(Number), 0);
 
+  // In incremental mode (skipExisting), preload existing episodes for this anime
+  // in ONE query so we only fetch play pages for NEW / missing episodes (plus
+  // the newest 3 episodes in case a new mirror server was just uploaded).
+  let existingEpMap = null;
+  let freshCutoff = 0;
+  if (skipExisting) {
+    const existingEps = await Episode.find({ animeId: anime._id })
+      .select('episodeNumber sources')
+      .lean();
+    existingEpMap = new Map(existingEps.map((e) => [e.episodeNumber, e.sources || []]));
+    const maxEpNumber = Math.max(...detail.episodes.map((e) => e.epNumber || 0), 0);
+    freshCutoff = maxEpNumber - 2;
+  }
+
   // For each server, fetch its play pages (concurrently within the anime)
   for (const sid of serverOrder) {
     // Use the detail-page episode list for known sids; for unknown sids,
     // probe nid 1..maxNid directly.
-    const eps = (bySid[sid] || []).length > 0
+    let eps = (bySid[sid] || []).length > 0
       ? bySid[sid].sort((a, b) => a.nid - b.nid)
       : Object.entries(nidToEp).map(([nid, epNum]) => ({
           sid, nid: Number(nid), label: `${epNum}`, epNumber: epNum,
         })).sort((a, b) => a.nid - b.nid);
+
+    if (skipExisting && existingEpMap) {
+      const beforeCount = eps.length;
+      eps = eps.filter((ep) => {
+        if (ep.epNumber >= freshCutoff) return true;
+        const srcs = existingEpMap.get(ep.epNumber);
+        if (!srcs || srcs.length === 0) return true;
+        // Skip if we already have at least one DonghuaFun source on this older episode
+        const hasDfSource = srcs.some((s) => s.label !== 'Dailymotion World');
+        return !hasDfSource;
+      });
+      stats.skipped += (beforeCount - eps.length);
+    }
 
     if (eps.length === 0) continue;
     stats.episodes += eps.length;
@@ -813,7 +840,8 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * @param {number} [options.maxAnime=Infinity]  Ceiling on anime to process
  * @returns {Promise<object>} stats
  */
-const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 3 } = {}) => {
+const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 3, skipExisting } = {}) => {
+  const shouldSkipExisting = skipExisting !== undefined ? skipExisting : maxPages <= 5;
   const stats = {
     anime: 0, totalAnime: 0, episodes: 0,
     added: 0, matched: 0, skipped: 0, errors: 0,
@@ -846,7 +874,7 @@ const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 3 } = {}) => {
 
     for (const id of toProcess) {
       try {
-        await processAnime(base, id, stats);
+        await processAnime(base, id, stats, { skipExisting: shouldSkipExisting });
       } catch (error) {
         console.error(`[DonghuaFunService] Anime ${id} failed: ${error.message}`);
         stats.errors++;
