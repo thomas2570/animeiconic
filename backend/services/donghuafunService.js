@@ -840,8 +840,8 @@ const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  * @param {number} [options.maxAnime=Infinity]  Ceiling on anime to process
  * @returns {Promise<object>} stats
  */
-const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 3, skipExisting } = {}) => {
-  const shouldSkipExisting = skipExisting !== undefined ? skipExisting : maxPages <= 5;
+const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 5, skipExisting } = {}) => {
+  const shouldSkipExisting = skipExisting !== undefined ? skipExisting : maxPages <= 10;
   const stats = {
     anime: 0, totalAnime: 0, episodes: 0,
     added: 0, matched: 0, skipped: 0, errors: 0,

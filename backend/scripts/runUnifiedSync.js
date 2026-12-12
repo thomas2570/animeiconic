@@ -23,8 +23,8 @@ mongoose
     console.log('✅ MongoDB Connected successfully.');
 
     const isFullSync = process.env.FULL_SYNC === 'true';
-    const maxPages = isFullSync ? 20 : parseInt(process.env.SYNC_MAX_PAGES || '3', 10);
-    const maxAnime = isFullSync ? Infinity : parseInt(process.env.SYNC_MAX_ANIME || '60', 10);
+    const maxPages = isFullSync ? 20 : parseInt(process.env.SYNC_MAX_PAGES || '5', 10);
+    const maxAnime = isFullSync ? Infinity : parseInt(process.env.SYNC_MAX_ANIME || '120', 10);
 
     console.log(`ℹ️ Mode: ${isFullSync ? 'FULL CATALOG SYNC' : 'INCREMENTAL QUICK SYNC'} (Pages: ${maxPages}, Max Anime: ${maxAnime})`);
 
