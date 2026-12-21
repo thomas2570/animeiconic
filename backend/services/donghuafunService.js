@@ -251,6 +251,7 @@ const parseEpLabel = (label) => {
 const getCatalog = async (base, typeId, maxPages = 20) => {
   const ids = [];
   const seen = new Set();
+  const endedIds = new Set();
 
   for (let page = 1; page <= maxPages; page++) {
     const pageUrl = page === 1
@@ -267,6 +268,21 @@ const getCatalog = async (base, typeId, maxPages = 20) => {
 
     const $ = cheerio.load(html);
     let foundOnPage = 0;
+
+    // Check card badges for [END] / Completed status
+    $('.public-list-box').each((i, el) => {
+      const href = $(el).find('a[href]').first().attr('href') || '';
+      if (isVodUrl(href)) {
+        const m = href.match(/id\/(\d+)\.html/);
+        if (m) {
+          const badge = $(el).find('.public-list-prb').text().trim();
+          if (/\[?\bEND\b\]?|completed/i.test(badge)) {
+            endedIds.add(parseInt(m[1], 10));
+          }
+        }
+      }
+    });
+
     $('a[href]').each((i, el) => {
       const href = $(el).attr('href') || '';
       if (isVodUrl(href)) {
@@ -285,6 +301,7 @@ const getCatalog = async (base, typeId, maxPages = 20) => {
     if (foundOnPage === 0) break;   // past the last page
   }
 
+  ids.endedIds = endedIds;
   return ids;
 };
 
@@ -347,18 +364,22 @@ const scrapeAnimeDetail = async (base, id) => {
     poster = '';
   }
 
-  // Score + year + language (inside this-desc-info spans)
+  // Score + year + language + completion status (inside this-desc-info spans)
   let score = 0;
   let year = null;
   let language = '';
+  let isCompleted = false;
   const infoSpans = [];
   $('.this-desc-info span').each((i, el) => infoSpans.push(decodeHtml($(el).text())));
   infoSpans.forEach((txt) => {
     const s = txt.trim();
+    if (/\[?\bEND\b\]?|completed/i.test(s)) isCompleted = true;
     if (/^\d(\.\d)?$/.test(s)) score = parseFloat(s);
     else if (/^\d{4}$/.test(s)) year = parseInt(s, 10);
     else if (/^[A-Za-z ]+$/.test(s) && s.length < 30) language = s;
   });
+  const detailBadge = $('.this-desc-score, .public-list-prb, .this-desc-labels').text();
+  if (/\[?\bEND\b\]?|completed/i.test(detailBadge)) isCompleted = true;
 
   // Description
   let description = '';
@@ -417,7 +438,7 @@ const scrapeAnimeDetail = async (base, id) => {
     }
   });
 
-  return { title, poster, score, year, language, description, actors, episodes };
+  return { title, poster, score, year, language, description, actors, episodes, isCompleted };
 };
 
 // ── Watch server (play page) ─────────────────────────────────────────────────
@@ -517,9 +538,15 @@ const buildSourceFromPlayConfig = (config) => {
  * @returns {Promise<AnimeDocument>}
  */
 const findOrCreateAnime = async (info) => {
-  let anime = await Anime.findOne({
-    title: { $regex: new RegExp('^' + escapeRegex(info.title) + '$', 'i') },
-  });
+  let anime = null;
+  if (info.donghuafunId) {
+    anime = await Anime.findOne({ donghuafunId: info.donghuafunId });
+  }
+  if (!anime) {
+    anime = await Anime.findOne({
+      title: { $regex: new RegExp('^' + escapeRegex(info.title) + '$', 'i') },
+    });
+  }
 
   // Fuzzy fallback — the same show may already exist under a slightly
   // different name from donghuaworldService ("Swallowed Star – Warrior of the
@@ -658,7 +685,7 @@ const upsertEpisode = async ({ anime, epNumber, label, source, stats }) => {
  * @param {number} id
  * @param {object} stats
  */
-const processAnime = async (base, id, stats, { skipExisting = false } = {}) => {
+const processAnime = async (base, id, stats, { skipExisting = false, isEndedFromCatalog = false } = {}) => {
   const detail = await scrapeAnimeDetail(base, id);
   if (!detail) {
     stats.errors++;
@@ -668,7 +695,7 @@ const processAnime = async (base, id, stats, { skipExisting = false } = {}) => {
   // Genres + status from the first play page's vod_class
   // ("action,Fantasy,martial,arts,adventure,Completed")
   let genres = [];
-  let status = 'Ongoing';
+  let status = (isEndedFromCatalog || detail.isCompleted) ? 'Completed' : 'Ongoing';
 
   const primaryEps = detail.episodes.filter((e) => e.sid === 1);
   const primaryNid = primaryEps[0] && primaryEps[0].nid;
@@ -877,7 +904,8 @@ const syncDonghuaFun = async ({ maxAnime = Infinity, maxPages = 5, skipExisting 
 
     for (const id of toProcess) {
       try {
-        await processAnime(base, id, stats, { skipExisting: shouldSkipExisting });
+        const isEndedFromCatalog = Boolean(ids.endedIds && ids.endedIds.has(id));
+        await processAnime(base, id, stats, { skipExisting: shouldSkipExisting, isEndedFromCatalog });
       } catch (error) {
         console.error(`[DonghuaFunService] Anime ${id} failed: ${error.message}`);
         stats.errors++;

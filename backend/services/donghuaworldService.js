@@ -187,10 +187,14 @@ const scrapeAnimeDetail = async (url) => {
     episodes.push({ epNumber, url: m[1] });
   }
 
+  // Status detection ("Status: Completed" / "Completed" in info block)
+  const isCompleted = /Status\s*:?\s*<\/[^>]+>\s*Completed|Status:\s*Completed/i.test(html);
+  const status = isCompleted ? 'Completed' : 'Ongoing';
+
   // Descending (newest first) like the site
   episodes.sort((a, b) => b.epNumber - a.epNumber);
 
-  return { title, poster, description, episodes };
+  return { title, poster, description, status, episodes };
 };
 
 // ── Episode post (Dailymotion ID) ────────────────────────────────────────────
@@ -221,23 +225,40 @@ const scrapeEpisodePost = async (url) => {
 
 // ── DB upserts ───────────────────────────────────────────────────────────────
 
+const slugify = (title) =>
+  String(title || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+
 /**
  * findAnime
- * Exact-title match first, then fuzzy match (season/subtitle normalisation +
- * episode-overlap) against every anime currently in the DB.
- * Returns null if not found, to strictly prevent adding DonghuaWorld-exclusive shows.
+ * Matches by donghuaworldId, exact title, or fuzzy title (season/subtitle/3D/spaceless
+ * normalisation + episode-overlap) against every anime currently in the DB.
+ * Creates a new Anime document only when truly absent (so new donghuas on
+ * DonghuaWorld are added without creating duplicates).
  *
- * @param {object} info  { title, poster, description }
+ * @param {object} info  { title, poster, description, status, episodeNumbers, donghuaworldId }
  * @param {Array}  allAnime  [{ _id, title, slug, poster, episodeNumbers: number[] }]
  * @returns {Promise<object|null>} Anime document or null
  */
 const findAnime = async (info, allAnime) => {
-  // 1. Exact match (case-insensitive)
-  let anime = await Anime.findOne({
-    title: { $regex: new RegExp('^' + info.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i') },
-  });
+  // 1. Existing donghuaworldId match
+  let anime = null;
+  if (info.donghuaworldId) {
+    anime = await Anime.findOne({ donghuaworldId: info.donghuaworldId });
+  }
 
-  // 2. Fuzzy match
+  // 2. Exact match (case-insensitive)
+  if (!anime) {
+    anime = await Anime.findOne({
+      title: { $regex: new RegExp('^' + info.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i') },
+    });
+  }
+
+  // 3. Fuzzy match
   if (!anime) {
     const best = pickBestMatch(allAnime, info.title, info.episodeNumbers || []);
     if (best) anime = await Anime.findById(best._id);
@@ -245,10 +266,13 @@ const findAnime = async (info, allAnime) => {
 
   if (anime) {
     const updates = {};
-    if (info.poster && info.poster !== anime.poster) updates.poster = info.poster;
+    if (!anime.poster && info.poster) updates.poster = info.poster;
     if (!anime.description && info.description) updates.description = info.description;
     if (info.donghuaworldId && anime.donghuaworldId !== info.donghuaworldId) {
       updates.donghuaworldId = info.donghuaworldId;
+    }
+    if (info.status === 'Completed' && anime.status !== 'Completed') {
+      updates.status = 'Completed';
     }
     if (Object.keys(updates).length) {
       await Anime.findByIdAndUpdate(anime._id, updates);
@@ -256,9 +280,33 @@ const findAnime = async (info, allAnime) => {
     return anime;
   }
 
-  // Strictly do NOT create a new record. 
-  console.log(`[DonghuaWorldService] ⏭  Skipping exclusive/unknown anime: "${info.title}"`);
-  return null;
+  // Create new Anime record so brand-new donghuas on DonghuaWorld appear automatically
+  const baseSlug = slugify(info.title) || `donghua-${Date.now()}`;
+  let finalSlug = baseSlug;
+  let counter = 1;
+  while (await Anime.findOne({ slug: finalSlug })) {
+    finalSlug = `${baseSlug}-${counter++}`;
+  }
+
+  anime = await Anime.create({
+    title         : info.title,
+    slug          : finalSlug,
+    description   : info.description || '',
+    poster        : info.poster || '',
+    status        : info.status || 'Ongoing',
+    donghuaworldId: info.donghuaworldId || undefined,
+  });
+
+  allAnime.push({
+    _id           : anime._id,
+    title         : anime.title,
+    slug          : anime.slug,
+    poster        : anime.poster,
+    episodeNumbers: info.episodeNumbers || [],
+  });
+
+  console.log(`[DonghuaWorldService] ➕ Created NEW anime: "${info.title}" (slug: ${finalSlug}, status: ${anime.status})`);
+  return anime;
 };
 
 /**
@@ -330,7 +378,7 @@ const processAnime = async (base, url, allAnime, stats) => {
   // "swallowed-star" from https://donghuaworld.com/anime/swallowed-star/
   const dwSlug = (url.match(/\/anime\/([a-z0-9-]+)\/?$/i) || [])[1] || null;
   const anime = await findAnime(
-    { title: detail.title, poster: detail.poster, description: detail.description, episodeNumbers, donghuaworldId: dwSlug },
+    { title: detail.title, poster: detail.poster, description: detail.description, status: detail.status, episodeNumbers, donghuaworldId: dwSlug },
     allAnime
   );
 

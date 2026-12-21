@@ -38,9 +38,11 @@ const normalizeTitle = (title) =>
  *   "Shadow Star Season 4" → "shadow star"
  *   "Shadow Star 4"        → "shadow star"
  *   "Battle Through the Heavens Season 5" → "battle through the heavens"
+ *   "Against the Gods 3D"  → "against the gods"
  */
 const seasonKey = (title) => {
   let k = normalizeTitle(title)
+    .replace(/\b3d\b/g, ' ')
     .replace(/\bseason\s*\d+\b/g, ' ')
     .replace(/\bs\s*\d+\b/g, ' ')
     .replace(/\bseason\b/g, ' ')
@@ -58,7 +60,10 @@ const seasonKey = (title) => {
  *   "Renegade Immortal (Xian Ni)"           → "renegade immortal"
  */
 const subtitleKey = (title) =>
-  normalizeTitle(String(title || '').split(/[–—:|(（]/)[0]);
+  normalizeTitle(String(title || '').split(/[–—:|(（]/)[0])
+    .replace(/\b3d\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Extract the season number from a title, e.g. "Season 4" → 4, "Star 4" → 4 */
 const seasonNumber = (title) => {
@@ -74,6 +79,8 @@ const seasonNumber = (title) => {
 const scoreMatch = (candidateTitle, dwTitle, candidateEps, dwEps) => {
   const n1 = normalizeTitle(candidateTitle);
   const n2 = normalizeTitle(dwTitle);
+  const c1 = n1.replace(/\s+/g, '');
+  const c2 = n2.replace(/\s+/g, '');
   const s1 = seasonKey(candidateTitle);
   const s2 = seasonKey(dwTitle);
   const u1 = subtitleKey(candidateTitle);
@@ -81,6 +88,7 @@ const scoreMatch = (candidateTitle, dwTitle, candidateEps, dwEps) => {
 
   let nameScore = 0;
   if (n1 === n2) nameScore = 100;                          // exact name
+  else if (c1 === c2 && c1.length >= 4) nameScore = 85;    // spaceless match ("GuAn" vs "Gu An")
   else if (s1 === s2 && s1.length >= 6) nameScore = 60;    // season-normalised
   else if (u1 === u2 && u1.length >= 6) nameScore = 40;    // subtitle-normalised
 
