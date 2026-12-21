@@ -349,18 +349,6 @@ export default function WatchPage() {
             </div>
           ) : (
             <>
-              {/* Top-right Fullscreen + Landscape Rotate button (works even when phone Auto-Rotate is OFF) */}
-              <button
-                type="button"
-                onClick={toggleFullscreenRotate}
-                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
-                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
-                className="absolute top-2 right-2 z-20 p-1.5 sm:px-2.5 sm:py-1 rounded-md bg-black/75 hover:bg-[#00cc4c] text-white hover:text-black border border-white/20 backdrop-blur-md transition-all flex items-center gap-1 text-[10px] font-bold uppercase cursor-pointer"
-              >
-                {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                <span className="hidden sm:inline">{isFullscreen ? "Exit" : "Full"}</span>
-              </button>
-
               {/* In-player top-left Server tabs: Compact, sleek, touch-friendly, doesn't block video */}
               {sources.length > 1 && (
                 <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-auto">
@@ -471,8 +459,18 @@ export default function WatchPage() {
               <span className="text-[#ffd175] ml-1.5 font-black">| EP {episode.episodeNumber}</span>
             </h1>
 
-            {/* Next / Prev buttons */}
+            {/* Fullscreen Rotate + Prev / Next buttons */}
             <div className="flex items-center gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={toggleFullscreenRotate}
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen & Rotate"}
+                className="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                <span>{isFullscreen ? "Exit" : "Fullscreen"}</span>
+              </button>
               <Link
                 href={prevEpisode ? `/watch/${prevEpisode._id}` : "#"}
                 className={cn(
