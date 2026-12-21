@@ -48,13 +48,21 @@ const buildSources = (videoId, extraSources) => {
   return [...primary, ...extras];
 };
 
+const _latestEpsCache = new Map();
+const LATEST_CACHE_TTL_MS = 5 * 60 * 1000;
+
 // @route   GET /api/episodes/latest
 // @desc    Get the latest updated anime (one card per anime, newest episode
 //          first) — mirrors donghuafun's "Last Update" home section.
 router.get('/latest', async (req, res) => {
   try {
-    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
     const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
+
+    const hit = _latestEpsCache.get(limit);
+    if (hit && Date.now() - hit.at < LATEST_CACHE_TTL_MS) {
+      return res.json(hit.data);
+    }
 
     // One episode per anime: pick the episode with the highest episode number
     // for each anime, then order anime by when that episode was last touched
@@ -101,6 +109,7 @@ router.get('/latest', async (req, res) => {
       anime: animeById.get(ep._id.toString()) || null,
     }));
 
+    _latestEpsCache.set(limit, { at: Date.now(), data: formattedEpisodes });
     res.json(formattedEpisodes);
   } catch (error) {
     res.status(500).json({ message: error.message });

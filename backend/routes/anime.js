@@ -3,65 +3,90 @@ const router = express.Router();
 const Anime = require('../models/Anime');
 const { protect, admin } = require('../middleware/auth');
 
+const _animeListCache = new Map();
+const ANIME_CACHE_TTL_MS = 5 * 60 * 1000;
+
 // @route   GET /api/anime
 // @desc    Get all anime (with search/pagination). Anime with ZERO episodes are
 //          excluded — they have nothing to watch, so showing them in rankings
-//          or browse grids only produces empty cards (many also carry a
-//          neutral placeholder poster because donghuafun's own image is dead).
+//          or browse grids only produces empty cards.
 router.get('/', async (req, res) => {
   const { search, genre, status, page = 1, limit = 20 } = req.query;
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(500, Math.max(1, parseInt(limit, 10) || 20));
   const query = {};
 
   if (search) query.title = { $regex: search, $options: 'i' };
   if (genre) query.genres = genre;
   if (status) query.status = status;
 
-  const episodeLookup = {
-    $lookup: {
-      from         : 'episodes',
-      localField   : '_id',
-      foreignField : 'animeId',
-      as           : '_eps',
-    },
-  };
-  const hasEpisodes = {
-    $match: { '_eps.0': { $exists: true } },
-  };
-  const addMaxEpisode = {
-    $addFields: {
-      episodeCount: { $max: '$_eps.episodeNumber' },
-      lastEpisodeAt: { $max: { $ifNull: ['$_eps.updatedAt', '$_eps.createdAt'] } }
-    }
-  };
-  const dropLookup = { $project: { _eps: 0 } };
+  const isCacheable = !search;
+  const cacheKey = `${genre || ''}|${status || ''}|${pageNum}|${limitNum}`;
 
   try {
-    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
-    const animeList = await Anime.aggregate([
-      { $match: query },
-      episodeLookup,
-      hasEpisodes,
-      addMaxEpisode,
-      dropLookup,
-      { $sort: { lastEpisodeAt: -1, createdAt: -1 } },
-      { $skip: (page - 1) * limit },
-      { $limit: limit * 1 },
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+
+    if (isCacheable) {
+      const hit = _animeListCache.get(cacheKey);
+      if (hit && Date.now() - hit.at < ANIME_CACHE_TTL_MS) {
+        return res.json(hit.data);
+      }
+    }
+
+    const episodeLookup = {
+      $lookup: {
+        from: 'episodes',
+        let: { aid: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $eq: ['$animeId', '$$aid'] } } },
+          { $project: { _id: 0, episodeNumber: 1, updatedAt: 1, createdAt: 1 } },
+        ],
+        as: '_eps',
+      },
+    };
+    const hasEpisodes = {
+      $match: { '_eps.0': { $exists: true } },
+    };
+    const addMaxEpisode = {
+      $addFields: {
+        episodeCount: { $max: '$_eps.episodeNumber' },
+        lastEpisodeAt: { $max: { $ifNull: ['$_eps.updatedAt', '$_eps.createdAt'] } },
+      },
+    };
+    const dropLookup = { $project: { _eps: 0 } };
+
+    const [animeList, countResult] = await Promise.all([
+      Anime.aggregate([
+        { $match: query },
+        episodeLookup,
+        hasEpisodes,
+        addMaxEpisode,
+        dropLookup,
+        { $sort: { lastEpisodeAt: -1, createdAt: -1 } },
+        { $skip: (pageNum - 1) * limitNum },
+        { $limit: limitNum },
+      ]),
+      Anime.aggregate([
+        { $match: query },
+        episodeLookup,
+        hasEpisodes,
+        { $count: 'n' },
+      ]),
     ]);
 
-    const countResult = await Anime.aggregate([
-      { $match: query },
-      episodeLookup,
-      hasEpisodes,
-      { $count: 'n' },
-    ]);
     const count = countResult[0]?.n || 0;
-
-    res.json({
+    const payload = {
       animeList,
       totalAnime: count,
-      totalPages: Math.ceil(count / limit),
-      currentPage: page
-    });
+      totalPages: Math.ceil(count / limitNum),
+      currentPage: pageNum,
+    };
+
+    if (isCacheable) {
+      _animeListCache.set(cacheKey, { at: Date.now(), data: payload });
+    }
+
+    res.json(payload);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -155,7 +180,7 @@ let _cachedScheduleAt = 0;
 // @desc    Get weekly release schedule (Day-wise donghua releases)
 router.get('/schedule', async (req, res) => {
   try {
-    res.setHeader('Cache-Control', 's-maxage=120, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
     const now = Date.now();
     if (_cachedSchedule && now - _cachedScheduleAt < 10 * 60 * 1000) {
       return res.json(_cachedSchedule);
