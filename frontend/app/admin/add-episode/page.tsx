@@ -35,7 +35,8 @@ export default function AddEpisode() {
         return;
       }
       const user = JSON.parse(stored);
-      if (user.role !== "admin" || user.email?.toLowerCase().trim() !== "ankursinghp2005@gmail.com") {
+      const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL?.toLowerCase().trim();
+      if (user.role !== "admin" || (adminEmail && user.email?.toLowerCase().trim() !== adminEmail)) {
         router.push("/");
         return;
       }

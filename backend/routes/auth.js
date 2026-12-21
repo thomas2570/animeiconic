@@ -18,8 +18,8 @@ router.post('/register', async (req, res) => {
 
     // All registrations are strictly standard users for watching Donghua
     // Only the authorized admin email can ever hold the admin role
-    const ADMIN_EMAIL = 'ankursinghp2005@gmail.com';
-    const role = email.toLowerCase().trim() === ADMIN_EMAIL ? 'admin' : 'user';
+    const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    const role = ADMIN_EMAIL && email.toLowerCase().trim() === ADMIN_EMAIL ? 'admin' : 'user';
 
     const user = await User.create({ name, email: email.toLowerCase().trim(), password, role });
     if (user) {
