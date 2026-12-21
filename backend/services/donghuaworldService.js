@@ -265,7 +265,7 @@ const findAnime = async (info, allAnime) => {
     if (info.donghuaworldId && anime.donghuaworldId !== info.donghuaworldId) {
       updates.donghuaworldId = info.donghuaworldId;
     }
-    if (info.status === 'Completed' && anime.status !== 'Completed') {
+    if (!anime.donghuafunId && info.status === 'Completed' && anime.status !== 'Completed') {
       updates.status = 'Completed';
     }
     if (Object.keys(updates).length) {

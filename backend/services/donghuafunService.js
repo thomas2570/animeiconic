@@ -692,10 +692,10 @@ const processAnime = async (base, id, stats, { skipExisting = false, isEndedFrom
     return;
   }
 
-  // Genres + status from the first play page's vod_class
+  // Genres + status from catalog [END] badge and play page's vod_class
   // ("action,Fantasy,martial,arts,adventure,Completed")
   let genres = [];
-  let status = (isEndedFromCatalog || detail.isCompleted) ? 'Completed' : 'Ongoing';
+  let status = isEndedFromCatalog ? 'Completed' : 'Ongoing';
 
   const primaryEps = detail.episodes.filter((e) => e.sid === 1);
   const primaryNid = primaryEps[0] && primaryEps[0].nid;
@@ -762,6 +762,8 @@ const processAnime = async (base, id, stats, { skipExisting = false, isEndedFrom
     const maxEpNumber = Math.max(...detail.episodes.map((e) => e.epNumber || 0), 0);
     freshCutoff = maxEpNumber - 2;
   }
+
+  const addedBefore = stats.added;
 
   // For each server, fetch its play pages (concurrently within the anime)
   for (const sid of serverOrder) {
@@ -847,6 +849,12 @@ const processAnime = async (base, id, stats, { skipExisting = false, isEndedFrom
     }
   } catch (error) {
     console.warn(`[DonghuaFunService] Thumbnail backfill error: ${error.message}`);
+  }
+
+  // Safety guard: if brand-new episodes were just added and catalog does NOT say [END],
+  // ensure the anime is marked Ongoing (never stuck as Completed).
+  if (stats.added > addedBefore && !isEndedFromCatalog && anime.status === 'Completed') {
+    await Anime.updateOne({ _id: anime._id }, { $set: { status: 'Ongoing' } });
   }
 
   stats.anime++;
