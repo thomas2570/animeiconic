@@ -29,6 +29,24 @@ export default function ContactPage() {
     setLoading(true);
     try {
       await api.post("/contact", form);
+
+      // Web3Forms free tier only accepts browser/client-side submissions (blocks server IPs)
+      const web3Key = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;
+      if (web3Key) {
+        await fetch("https://api.web3forms.com/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            access_key: web3Key,
+            subject: `[Anime Iconic Contact] Message from ${form.name}`,
+            from_name: "Anime Iconic Contact Form",
+            name: form.name,
+            email: form.email,
+            message: form.message,
+          }),
+        }).catch(() => {});
+      }
+
       setSubmitted(true);
     } catch (err: any) {
       setSubmitError(err?.response?.data?.message || "Failed to send message. Please try again.");
