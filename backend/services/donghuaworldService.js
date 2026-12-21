@@ -225,14 +225,6 @@ const scrapeEpisodePost = async (url) => {
 
 // ── DB upserts ───────────────────────────────────────────────────────────────
 
-const slugify = (title) =>
-  String(title || '')
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-
 /**
  * findAnime
  * Matches by donghuaworldId, exact title, or fuzzy title (season/subtitle/3D/spaceless
