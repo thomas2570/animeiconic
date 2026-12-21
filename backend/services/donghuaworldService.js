@@ -187,8 +187,10 @@ const scrapeAnimeDetail = async (url) => {
     episodes.push({ epNumber, url: m[1] });
   }
 
-  // Status detection ("Status: Completed" / "Completed" in info block)
-  const isCompleted = /Status\s*:?\s*<\/[^>]+>\s*Completed|Status:\s*Completed/i.test(html);
+  // Status detection strictly inside the main anime info block (.spe / .infox)
+  const infoBlockMatch = html.match(/<div class="(?:spe|infox)">[\s\S]{0,2500}/i);
+  const infoBlock = infoBlockMatch ? infoBlockMatch[0] : '';
+  const isCompleted = /Status\s*:?\s*(?:<\/[^>]+>\s*)*Completed/i.test(infoBlock);
   const status = isCompleted ? 'Completed' : 'Ongoing';
 
   // Descending (newest first) like the site

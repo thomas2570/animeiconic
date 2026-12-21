@@ -378,7 +378,7 @@ const scrapeAnimeDetail = async (base, id) => {
     else if (/^\d{4}$/.test(s)) year = parseInt(s, 10);
     else if (/^[A-Za-z ]+$/.test(s) && s.length < 30) language = s;
   });
-  const detailBadge = $('.this-desc-score, .public-list-prb, .this-desc-labels').text();
+  const detailBadge = $('.this-desc-score, .this-desc-labels').text();
   if (/\[?\bEND\b\]?|completed/i.test(detailBadge)) isCompleted = true;
 
   // Description
