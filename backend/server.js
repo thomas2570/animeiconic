@@ -110,6 +110,7 @@ app.use('/api/episodes', require('./routes/episodes'));
 app.use('/api/upload',   require('./routes/upload'));
 app.use('/api/user',     require('./routes/user'));
 app.use('/api/comments', require('./routes/commentRoutes'));
+app.use('/api/contact',  require('./routes/contact'));
 
 // Dailymotion sync endpoints (trigger + status + token-test)
 app.use('/api/sync',     require('./routes/sync'));

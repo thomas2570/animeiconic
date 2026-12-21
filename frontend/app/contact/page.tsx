@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import { Send, CheckCircle, Mail, User, MessageSquare } from "lucide-react";
+import api from "@/lib/api";
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ name?: string; email?: string; message?: string }>({});
 
   const validate = () => {
@@ -23,11 +25,16 @@ export default function ContactPage() {
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setErrors({});
+    setSubmitError(null);
     setLoading(true);
-    // Simulate sending
-    await new Promise(r => setTimeout(r, 1500));
-    setLoading(false);
-    setSubmitted(true);
+    try {
+      await api.post("/contact", form);
+      setSubmitted(true);
+    } catch (err: any) {
+      setSubmitError(err?.response?.data?.message || "Failed to send message. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -154,6 +161,9 @@ export default function ContactPage() {
               </div>
 
               {/* Submit */}
+              {submitError && (
+                <p className="text-red-400 text-xs font-semibold">{submitError}</p>
+              )}
               <button
                 type="submit"
                 disabled={loading}
