@@ -69,6 +69,7 @@ function HlsVideo({ src, poster }: { src: string; poster?: string }) {
       ref={ref}
       controls
       autoPlay
+      playsInline
       className="w-full h-full"
       poster={poster}
     />
@@ -349,6 +350,20 @@ export default function WatchPage() {
             </div>
           ) : (
             <>
+              {/* Exit Fullscreen pill: ONLY visible while inside fullscreen (never overlaps Settings in normal view) */}
+              {isFullscreen && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreenRotate}
+                  title="Exit Fullscreen"
+                  aria-label="Exit Fullscreen"
+                  className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-black/80 hover:bg-red-600 text-white border border-white/25 backdrop-blur-md transition-all flex items-center gap-1.5 text-[11px] font-bold uppercase cursor-pointer shadow-lg"
+                >
+                  <Minimize2 size={13} />
+                  <span>Exit Fullscreen</span>
+                </button>
+              )}
+
               {/* In-player top-left Server tabs: Compact, sleek, touch-friendly, doesn't block video */}
               {sources.length > 1 && (
                 <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-auto">
@@ -401,7 +416,7 @@ export default function WatchPage() {
                       src={`https://geo.dailymotion.com/player/x8lr5.html?video=${src.videoId}`}
                       className="w-full h-full"
                       allowFullScreen
-                      allow="autoplay; fullscreen; picture-in-picture; web-share"
+                      allow="autoplay; fullscreen *; picture-in-picture; web-share"
                       referrerPolicy="origin-when-cross-origin"
                     />
                   );
@@ -409,11 +424,14 @@ export default function WatchPage() {
 
                 if (src.type === "iframe") {
                   if (src.videoId.startsWith("<")) {
+                    const safeHtml = /allowfullscreen/i.test(src.videoId)
+                      ? src.videoId
+                      : src.videoId.replace(/<iframe/i, '<iframe allowfullscreen allow="autoplay; fullscreen *; picture-in-picture"');
                     return (
                       <div
                         key={src.videoId}
                         className="w-full h-full"
-                        dangerouslySetInnerHTML={{ __html: src.videoId }}
+                        dangerouslySetInnerHTML={{ __html: safeHtml }}
                       />
                     );
                   }
@@ -423,7 +441,7 @@ export default function WatchPage() {
                       src={src.videoId}
                       className="w-full h-full"
                       allowFullScreen
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen *"
                       referrerPolicy="origin-when-cross-origin"
                     />
                   );
